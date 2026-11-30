@@ -432,6 +432,16 @@ export default function App() {
         score: newScore
       });
 
+      if (reachedGoal) {
+        await update(ref(db, `rooms/${currentRoom}`), {
+          status: 'game-over',
+          winner: winnerName,
+          judgePick: null,
+          roundWinner: null
+        });
+        return;
+      }
+
       await update(ref(db, `rooms/${currentRoom}`), {
         status: 'round-result',
         judgePick: null,
@@ -440,7 +450,7 @@ export default function App() {
           playerName: winnerName,
           cards: winningCards,
           newScore: newScore,
-          isGameOver: reachedGoal
+          isGameOver: false
         }
       });
     } catch (err) {
