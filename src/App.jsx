@@ -14,7 +14,7 @@ export default function App() {
 
   const [playerName, setPlayerName] = useState('');
   const [roomCode, setRoomCode] = useState('');
-  const [targetScore, setTargetScore] = useState(7);
+  const [targetScore, setTargetScore] = useState(5);
   const [currentRoom, setCurrentRoom] = useState(null);
   const [roomData, setRoomData] = useState(null);
   const [joiningRoom, setJoiningRoom] = useState(false);
@@ -183,7 +183,7 @@ export default function App() {
       return;
     }
 
-    const clampedScore = Math.max(1, Math.min(15, Number(targetScore) || 7));
+    const clampedScore = Math.max(1, Math.min(15, Number(targetScore) || 5));
     const newCode = generateRoomCode();
     const playerKey = `p_${Date.now()}`;
 
@@ -324,7 +324,7 @@ export default function App() {
   };
 
   const handleUpdateWinningScore = async (newScore) => {
-    const scoreNum = Math.max(1, Math.min(15, Number(newScore) || 7));
+    const scoreNum = Math.max(1, Math.min(15, Number(newScore) || 5));
     setTargetScore(scoreNum);
     if (currentRoom) {
       await update(ref(db, `rooms/${currentRoom}`), {
@@ -422,7 +422,7 @@ export default function App() {
     const winningCards = roomData.submissions?.[winnerKey]?.cards || [];
     const currentScore = roomData.players[winnerKey]?.score || 0;
     const newScore = currentScore + 1;
-    const gameGoal = roomData.winningScore || 7;
+    const gameGoal = roomData.winningScore || 5;
     const reachedGoal = newScore >= gameGoal;
 
     setSubmittingWinner(true);
@@ -532,19 +532,6 @@ export default function App() {
               />
             </div>
 
-            {/* Target Score Selector */}
-            <div className="w-2/3 min-w-[240px] flex flex-col items-center">
-              <label className="block text-xs font-black uppercase tracking-wider text-gold-400 mb-1 w-full text-left">Target Score to Win</label>
-              <input
-                type="number"
-                min={1}
-                max={15}
-                value={targetScore}
-                onChange={(e) => setTargetScore(e.target.value)}
-                className="w-full box-border bg-zinc-900 border-4 border-black rounded-xl px-3.5 py-2.5 text-white font-black text-sm shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] focus:outline-none focus:border-amber-400 text-center"
-              />
-            </div>
-
             {/* Host Lobby Button */}
             <div className="flex justify-center w-full pt-1">
               <HostLobbyButton onClick={handleCreateRoom} />
@@ -606,12 +593,12 @@ export default function App() {
                   type="number"
                   min={1}
                   max={15}
-                  value={roomData.winningScore || 7}
+                  value={roomData.winningScore || 5}
                   onChange={(e) => handleUpdateWinningScore(e.target.value)}
                   className="w-20 bg-zinc-900 border-2 border-black rounded-lg text-amber-400 font-black text-lg text-center px-2 py-0.5 mt-1 focus:outline-none focus:border-gold-400"
                 />
               ) : (
-                <p className="text-2xl font-black text-amber-300">{roomData.winningScore || 7} pts</p>
+                <p className="text-2xl font-black text-amber-300">{roomData.winningScore || 5} pts</p>
               )}
             </div>
           </div>
@@ -695,7 +682,7 @@ export default function App() {
 
   // --- WIN SCREEN ---
   if (roomData.status === 'game-over') {
-    const goalScore = roomData.winningScore || 7;
+    const goalScore = roomData.winningScore || 5;
     return (
       <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center justify-center text-center">
         <div
@@ -758,7 +745,7 @@ export default function App() {
     <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center">
       {/* Header & Scoreboard */}
       <div className={`w-full max-w-4xl flex justify-between items-center mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
-        <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 7})</span>
+        <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
         <div className="flex items-center flex-wrap justify-center">
           {Object.values(roomData.players || {}).map((p, idx) => {
             const isJudgeChip = roomData.judge && roomData.players[roomData.judge]?.name === p.name;
@@ -799,7 +786,7 @@ export default function App() {
               {roomData.roundWinner.playerName}
             </h3>
             <p className="text-zinc-300 text-xs font-bold mt-1">
-              Played the winning card! ({roomData.roundWinner.newScore} / {roomData.winningScore || 7} pts)
+              Played the winning card! ({roomData.roundWinner.newScore} / {roomData.winningScore || 5} pts)
             </p>
           </div>
 
