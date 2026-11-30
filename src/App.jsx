@@ -922,7 +922,7 @@ export default function App() {
                   >
                     {isJudgeEyeing && (
                       <span className="text-xs font-black uppercase tracking-wider text-amber-300 drop-shadow-[1px_1px_0px_#000]">
-                        Judge eyeing this
+                        Hm... maybe this one?
                       </span>
                     )}
                     <div className="flex flex-col gap-2">
