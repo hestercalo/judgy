@@ -860,7 +860,7 @@ export default function App() {
         isCurrentJudge ? (
           <div className="w-full max-w-4xl flex flex-col items-center mb-6">
             <h3 className="text-xl font-black text-purple-300 mb-2 drop-shadow tracking-wide">SELECT THE WINNER!</h3>
-            <p className="text-zinc-300 text-xs font-bold mb-5">All submissions are in. Tap a card to pick it, then hit submit:</p>
+            <p className="text-zinc-300 text-xs font-bold mb-5">All submissions are in. Tap a selection to pick it, then hit submit:</p>
             <div className="flex flex-wrap gap-6 justify-center">
               {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
                 const isWinnerSelected = selectedWinnerKey === playerKey;
@@ -1061,6 +1061,7 @@ function HostLobbyButton({ onClick }) {
   );
 }
 
+// --- CUSTOM PLAY AGAIN BUTTON COMPONENT ---
 function PlayAgainButton({ onClick, disabled = false }) {
   return (
     <button
@@ -1082,6 +1083,7 @@ function PlayAgainButton({ onClick, disabled = false }) {
   );
 }
 
+// --- CUSTOM JOIN ROOM BUTTON COMPONENT ---
 function JoinRoomButton({ onClick, disabled = false }) {
   return (
     <button
