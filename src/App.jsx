@@ -21,7 +21,6 @@ export default function App() {
 
   const [playerHand, setPlayerHand] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
-  const [selectedWinnerKey, setSelectedWinnerKey] = useState(null);
   const [submittingWinner, setSubmittingWinner] = useState(false);
 
   useEffect(() => {
@@ -75,9 +74,11 @@ export default function App() {
       const data = snapshot.val();
       if (data) {
         setRoomData(data);
-        setSelectedCards([]);
-        setSelectedWinnerKey(null);
         setSubmittingWinner(false);
+
+        if (data.status !== 'playing') {
+          setSelectedCards([]);
+        }
 
         const myEntry = Object.values(data.players || {}).find(p => p.name === playerName);
         if (myEntry?.initialHand && Array.isArray(myEntry.initialHand)) {
@@ -196,6 +197,8 @@ export default function App() {
         discardPile: [],
         greenDeck: [],
         greenDiscard: [],
+        judgePick: null,
+        roundWinner: null,
         players: {
           [playerKey]: { name: cleanName, score: 0, isHost: true }
         }
@@ -314,6 +317,8 @@ export default function App() {
       players: updatedPlayers,
       judge: randomJudge,
       submissions: null,
+      judgePick: null,
+      roundWinner: null,
       winner: null
     });
   };
@@ -386,23 +391,39 @@ export default function App() {
       const submissionsCount = Object.keys(latestRoom.submissions || {}).length;
 
       if (submissionsCount >= totalPlayers - 1) {
-        await update(ref(db, `rooms/${currentRoom}`), { status: 'judging' });
+        await update(ref(db, `rooms/${currentRoom}`), {
+          status: 'judging',
+          judgePick: null
+        });
       }
     }
   };
 
-  const handleSelectWinner = (playerKey) => {
-    if (submittingWinner) return;
-    setSelectedWinnerKey(prev => (prev === playerKey ? null : playerKey));
+  const handleSelectWinner = async (playerKey) => {
+    if (submittingWinner || !currentRoom) return;
+    const currentPick = roomData?.judgePick || null;
+    const nextKey = currentPick === playerKey ? null : playerKey;
+
+    try {
+      await update(ref(db, `rooms/${currentRoom}`), {
+        judgePick: nextKey
+      });
+    } catch (err) {
+      console.error("Error syncing judge pick:", err);
+    }
   };
 
   const handleConfirmWinner = async () => {
+    const selectedWinnerKey = roomData?.judgePick || null;
     if (!selectedWinnerKey || submittingWinner) return;
 
     const winnerKey = selectedWinnerKey;
+    const winnerName = roomData.players[winnerKey]?.name || 'Player';
+    const winningCards = roomData.submissions?.[winnerKey]?.cards || [];
     const currentScore = roomData.players[winnerKey]?.score || 0;
     const newScore = currentScore + 1;
     const gameGoal = roomData.winningScore || 7;
+    const reachedGoal = newScore >= gameGoal;
 
     setSubmittingWinner(true);
 
@@ -411,31 +432,50 @@ export default function App() {
         score: newScore
       });
 
-      if (newScore >= gameGoal) {
-        await update(ref(db, `rooms/${currentRoom}`), {
-          status: 'game-over',
-          winner: roomData.players[winnerKey].name
-        });
-        setSelectedWinnerKey(null);
-        return;
-      }
-
-      const nextGreen = await drawNextGreenCard(currentRoom, roomData.currentGreen || null);
-      const playerKeys = Object.keys(roomData.players);
-      const currentJudgeIndex = playerKeys.indexOf(roomData.judge);
-      const nextJudge = playerKeys[(currentJudgeIndex + 1) % playerKeys.length];
-
       await update(ref(db, `rooms/${currentRoom}`), {
-        status: 'playing',
-        currentGreen: nextGreen,
-        judge: nextJudge,
-        submissions: null
+        status: 'round-result',
+        judgePick: null,
+        roundWinner: {
+          playerKey: winnerKey,
+          playerName: winnerName,
+          cards: winningCards,
+          newScore: newScore,
+          isGameOver: reachedGoal
+        }
       });
-      setSelectedWinnerKey(null);
     } catch (err) {
       console.error("Error confirming winner:", err);
       setSubmittingWinner(false);
     }
+  };
+
+  const handleAdvanceFromRoundResult = async () => {
+    if (!currentRoom || !roomData?.roundWinner) return;
+
+    if (roomData.roundWinner.isGameOver) {
+      await update(ref(db, `rooms/${currentRoom}`), {
+        status: 'game-over',
+        winner: roomData.roundWinner.playerName,
+        roundWinner: null,
+        submissions: null,
+        judgePick: null
+      });
+      return;
+    }
+
+    const nextGreen = await drawNextGreenCard(currentRoom, roomData.currentGreen || null);
+    const playerKeys = Object.keys(roomData.players);
+    const currentJudgeIndex = playerKeys.indexOf(roomData.judge);
+    const nextJudge = playerKeys[(currentJudgeIndex + 1) % playerKeys.length];
+
+    await update(ref(db, `rooms/${currentRoom}`), {
+      status: 'playing',
+      currentGreen: nextGreen,
+      judge: nextJudge,
+      submissions: null,
+      judgePick: null,
+      roundWinner: null
+    });
   };
 
   if (loading) {
@@ -585,17 +625,17 @@ export default function App() {
               <h3 className="text-xs font-black text-zinc-300 uppercase tracking-wider">
                 Card Packs ({activePacks.length} Active)
               </h3>
-             {isHost && availablePacks.length > 0 && (
-              <button
-               type="button"
-               onClick={() =>
-               update(ref(db, `rooms/${currentRoom}`), { selectedPacks: availablePacks })
-               }
-            style={{ color: '#ffffff', fontFamily: 'inherit' }}
-            className="text-xs font-black tracking-wide bg-transparent border-none p-0 cursor-pointer hover:opacity-80"
-              >
-              Select All
-              </button>
+              {isHost && availablePacks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    update(ref(db, `rooms/${currentRoom}`), { selectedPacks: availablePacks })
+                  }
+                  style={{ color: '#ffffff', fontFamily: 'inherit' }}
+                  className="text-xs font-black tracking-wide bg-transparent border-none p-0 cursor-pointer hover:opacity-80"
+                >
+                  Select All
+                </button>
               )}
             </div>
 
@@ -681,7 +721,13 @@ export default function App() {
 
           <PlayAgainButton
             onClick={async () => {
-              await update(ref(db, `rooms/${currentRoom}`), { status: 'lobby', winner: null, submissions: null });
+              await update(ref(db, `rooms/${currentRoom}`), {
+                status: 'lobby',
+                winner: null,
+                submissions: null,
+                judgePick: null,
+                roundWinner: null
+              });
               const resetPlayers = {};
               Object.entries(roomData.players || {}).forEach(([k, p]) => {
                 resetPlayers[k] = { ...p, score: 0, initialHand: null };
@@ -701,20 +747,31 @@ export default function App() {
   const requiredPick = roomData.currentGreen?.pick || 1;
   const totalPlayersCount = Object.keys(roomData.players || {}).length;
   const submissionsCount = Object.keys(roomData.submissions || {}).length;
+  const selectedWinnerKey = roomData.judgePick || null;
 
-  const phaseGlowClass = roomData.status === 'judging' ? 'comic-glow-purple' : 'comic-glow-gold';
+  const phaseGlowClass =
+    roomData.status === 'judging' || roomData.status === 'round-result'
+      ? 'comic-glow-purple'
+      : 'comic-glow-gold';
 
   return (
     <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center">
       {/* Header & Scoreboard */}
       <div className={`w-full max-w-4xl flex justify-between items-center mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
         <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 7})</span>
-        <div className="flex gap-2 items-center flex-wrap justify-center">
-          {Object.values(roomData.players || {}).map((p, idx) => (
-            <span key={idx} className={`text-xs px-3 py-1 rounded-full border-2 border-black font-bold ${roomData.judge && roomData.players[roomData.judge]?.name === p.name ? 'bg-purple-900 text-purple-200' : 'bg-zinc-800 text-zinc-200'}`}>
-              {p.name}: <strong className="text-emerald-400">{p.score || 0} pts</strong> {roomData.judge && roomData.players[roomData.judge]?.name === p.name && '👑'}
-            </span>
-          ))}
+        <div className="flex items-center flex-wrap justify-center">
+          {Object.values(roomData.players || {}).map((p, idx) => {
+            const isJudgeChip = roomData.judge && roomData.players[roomData.judge]?.name === p.name;
+            return (
+              <span
+                key={idx}
+                style={{ display: 'inline-block', marginRight: '10px' }}
+                className={`text-xs font-bold ${isJudgeChip ? 'text-purple-300' : 'text-zinc-200'}`}
+              >
+                {p.name}: <strong className="text-emerald-400">{p.score || 0} pts</strong> {isJudgeChip && '👑'}
+              </span>
+            );
+          })}
         </div>
         <span className="text-zinc-300 text-xs font-black tracking-wider">JUDGE: <strong className="text-purple-400">{roomData.players[roomData.judge]?.name}</strong></span>
       </div>
@@ -728,8 +785,81 @@ export default function App() {
         )}
       </div>
 
-      {/* JUDGING PHASE / SUBMISSIONS REVEAL */}
-      {roomData.status === 'judging' ? (
+      {/* ROUND WINNER REVEAL PHASE */}
+      {roomData.status === 'round-result' && roomData.roundWinner ? (
+        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+          <div
+            className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-gold box-border mx-auto"
+            style={{ width: '480px', maxWidth: '100%' }}
+          >
+            <p className="text-[11px] font-black uppercase tracking-widest text-amber-400 mb-1">
+              ROUND WINNER
+            </p>
+            <h3 className="text-2xl sm:text-3xl font-black text-emerald-400 drop-shadow-[2px_2px_0px_#000]">
+              {roomData.roundWinner.playerName}
+            </h3>
+            <p className="text-zinc-300 text-xs font-bold mt-1">
+              Played the winning card! ({roomData.roundWinner.newScore} / {roomData.winningScore || 7} pts)
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-6 justify-center">
+            {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
+              const isRoundWinner = roomData.roundWinner.playerKey === playerKey;
+              const ownerName = roomData.players?.[playerKey]?.name || 'Player';
+              return (
+                <div
+                  key={playerKey}
+                  className={`select-none flex flex-col items-center gap-2 max-w-xs transition-transform duration-150 ${
+                    isRoundWinner ? '-translate-y-1 scale-105' : 'opacity-65'
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-black uppercase tracking-wider drop-shadow-[1px_1px_0px_#000] ${
+                      isRoundWinner ? 'text-amber-300' : 'text-zinc-200'
+                    }`}
+                  >
+                    {isRoundWinner ? `🏆 ${ownerName}` : ownerName}
+                  </span>
+                  <div className="flex flex-col gap-2">
+                    {sub.cards?.map((cardObj, i) => (
+                      <div
+                        key={i}
+                        className={`transition-all duration-150 ${
+                          isRoundWinner
+                            ? 'filter drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]'
+                            : ''
+                        }`}
+                      >
+                        <PurpleCard
+                          text={cardObj.text}
+                          jp={cardObj.jp}
+                          selected={false}
+                          noHover={true}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {isCurrentJudge ? (
+            <div className="mt-6">
+              <NextRoundButton
+                onClick={handleAdvanceFromRoundResult}
+                label={roomData.roundWinner.isGameOver ? 'See Final Results!' : 'Next Round'}
+              />
+            </div>
+          ) : (
+            <p className="mt-6 text-xs font-bold text-amber-300">
+              Waiting for {roomData.players[roomData.judge]?.name} to start the next round...
+            </p>
+          )}
+        </div>
+      ) : roomData.status === 'judging' ? (
+        /* JUDGING PHASE / SUBMISSIONS REVEAL */
         isCurrentJudge ? (
           <div className="w-full max-w-4xl flex flex-col items-center mb-6">
             <h3 className="text-xl font-black text-purple-300 mb-2 drop-shadow tracking-wide">SELECT THE WINNER!</h3>
@@ -780,12 +910,57 @@ export default function App() {
             )}
           </div>
         ) : (
-          <div
-            className="comic-panel text-center p-6 rounded-3xl mb-6 comic-glow-purple box-border mx-auto"
-            style={{ width: '480px', maxWidth: '100%' }}
-          >
-            <h3 className="text-xl font-black text-purple-300 mb-2">JUDGING IN PROGRESS!</h3>
-            <p className="text-zinc-200 text-xs font-bold">All cards submitted anonymously. {roomData.players[roomData.judge]?.name} is reviewing them...</p>
+          <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+            <div
+              className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-purple box-border mx-auto"
+              style={{ width: '480px', maxWidth: '100%' }}
+            >
+              <h3 className="text-xl font-black text-purple-300 mb-1.5">JUDGING IN PROGRESS!</h3>
+              <p className="text-zinc-200 text-xs font-bold">
+                {selectedWinnerKey
+                  ? `${roomData.players[roomData.judge]?.name} is eyeing a card...`
+                  : `All cards submitted anonymously. ${roomData.players[roomData.judge]?.name} is reviewing them...`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-6 justify-center">
+              {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
+                const isJudgeEyeing = selectedWinnerKey === playerKey;
+                return (
+                  <div
+                    key={playerKey}
+                    className={`select-none flex flex-col items-center gap-2 max-w-xs transition-transform duration-150 ${
+                      isJudgeEyeing ? '-translate-y-1 scale-105' : ''
+                    }`}
+                  >
+                    {isJudgeEyeing && (
+                      <span className="text-xs font-black uppercase tracking-wider text-amber-300 drop-shadow-[1px_1px_0px_#000]">
+                        Judge eyeing this
+                      </span>
+                    )}
+                    <div className="flex flex-col gap-2">
+                      {sub.cards?.map((cardObj, i) => (
+                        <div
+                          key={i}
+                          className={`transition-all duration-150 ${
+                            isJudgeEyeing
+                              ? 'filter drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]'
+                              : ''
+                          }`}
+                        >
+                          <PurpleCard
+                            text={cardObj.text}
+                            jp={cardObj.jp}
+                            selected={false}
+                            noHover={true}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )
       ) : isCurrentJudge ? (
@@ -797,9 +972,9 @@ export default function App() {
           >
             <h3 className="text-lg font-black text-purple-300 mb-1.5">YOU ARE THE JUDGE!</h3>
             <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
-            <div className="text-xs font-black text-amber-400 bg-purple-900 border-2 border-black px-3.5 py-1 rounded-full inline-block">
+            <p className="text-xs font-black text-amber-400">
               Submissions: {submissionsCount} / {totalPlayersCount - 1}
-            </div>
+            </p>
           </div>
 
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">SUBMITTED CARDS (WAITING TO REVEAL)</h4>
@@ -821,9 +996,9 @@ export default function App() {
           >
             <h3 className="text-lg font-black text-emerald-300 mb-1.5">COMBO SUBMITTED!</h3>
             <p className="text-zinc-200 text-xs font-bold">Waiting for other players and the judge...</p>
-            <div className="text-xs text-emerald-400 font-black mt-1.5">
+            <p className="text-xs text-emerald-400 font-black mt-1.5">
               Submissions: {submissionsCount} / {totalPlayersCount - 1}
-            </div>
+            </p>
           </div>
 
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">TABLE STATUS</h4>
@@ -942,6 +1117,28 @@ function StartGameButton({ onClick }) {
       <img
         src={`${import.meta.env.BASE_URL}start-game-button.png`}
         alt="Start Game"
+        className="w-44 sm:w-52 h-auto drop-shadow-[5px_5px_0px_rgba(0,0,0,1)] transition-all"
+      />
+    </button>
+  );
+}
+
+// --- CUSTOM NEXT ROUND BUTTON COMPONENT ---
+function NextRoundButton({ onClick, disabled = false, label = "Next Round" }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={`group relative border-none bg-transparent p-0 transition-transform duration-150 select-none inline-flex items-center justify-center ${
+        disabled
+          ? 'opacity-50 cursor-not-allowed grayscale'
+          : 'hover:scale-105 active:scale-95 cursor-pointer'
+      }`}
+    >
+      <img
+        src={`${import.meta.env.BASE_URL}next-round-button.png`}
+        alt={label}
         className="w-44 sm:w-52 h-auto drop-shadow-[5px_5px_0px_rgba(0,0,0,1)] transition-all"
       />
     </button>
