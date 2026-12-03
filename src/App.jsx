@@ -38,6 +38,7 @@ export default function App() {
           .map((row, idx) => ({
             id: row.id || `g_${idx}`,
             text: row.text,
+            jp: row.jp || '',
             pick: Number(row.pick) || 1,
             pack: (row.pack || 'Classic').trim()
           }));
@@ -530,9 +531,9 @@ export default function App() {
             <p className="text-zinc-300 font-bold text-xs sm:text-sm">The game where only you can be the judge! Designed to be used for educational purposes only.</p>
 
             <RulesModal
-            isOpen={!loading && showRules}
-            onClose={() => setShowRules(false)}
-          />
+              isOpen={!loading && showRules}
+              onClose={() => setShowRules(false)}
+            />
           </div>
 
           <div className="flex flex-col items-center gap-4 w-full min-w-0">
@@ -785,6 +786,8 @@ export default function App() {
         {roomData.currentGreen && (
           <GreenCard
             text={roomData.currentGreen.text}
+            jp={roomData.currentGreen.jp}
+            isJudge={isCurrentJudge}
           />
         )}
       </div>
@@ -976,6 +979,7 @@ export default function App() {
           >
             <h3 className="text-lg font-black text-purple-300 mb-1.5">YOU ARE THE JUDGE!</h3>
             <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
+            <p className="text-zinc-200 text-xs font-bold mb-2.5">他のプレイヤーがこのカードの意味を理解できない場合は、身振り手振りだけで説明してください！日本語は使わないでください！</p>
             <p className="text-xs font-black text-amber-400">
               Submissions: {submissionsCount} / {totalPlayersCount - 1}
             </p>

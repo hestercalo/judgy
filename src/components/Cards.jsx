@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 
 // Helper to isolate numbers so Childos doesn't render Eastern Arabic numerals (٣)
 function renderFormattedText(text) {
@@ -24,8 +24,18 @@ function renderFormattedText(text) {
   });
 }
 
-export function GreenCard({ text }) {
+export function GreenCard({ text, jp, isJudge }) {
+  const [showJp, setShowJp] = useState(false);
   const bgPath = `${import.meta.env.BASE_URL}green-card-bg.png`;
+
+  useEffect(() => {
+    setShowJp(false);
+  }, [text]);
+
+  const toggleJp = (e) => {
+    e.stopPropagation();
+    setShowJp((prev) => !prev);
+  };
 
   return (
     <div 
@@ -49,14 +59,44 @@ export function GreenCard({ text }) {
         }
       `}</style>
 
-      {/* Center Topic Text Only */}
-      <div className="relative z-10 flex items-center justify-center py-4 px-6 text-center w-full">
+      {/* Bottom-Right Judge-Only JP/EN Toggle Badge (matches PurpleCard toggle) */}
+      {isJudge && jp && (
+        <div style={{ position: 'absolute', bottom: '10px', right: '10px' }} className="z-30 font-sans">
+          <button
+            type="button"
+            onClick={toggleJp}
+            className={`min-w-[4.5rem] min-h-[3.5rem] flex items-center justify-center text-2xl font-black px-5 py-2.5 rounded-full border-3 border-black shadow-lg transition-transform duration-150 active:scale-95 cursor-pointer ${
+              showJp 
+                ? 'bg-purple-600 text-yellow-300 border-black' 
+                : 'bg-yellow-400 text-black hover:bg-yellow-300'
+            }`}
+            style={{
+              fontFamily: "'Childos Arabic', system-ui, sans-serif",
+              WebkitTextStroke: '0.75px #000',
+            }}
+          >
+            {showJp ? 'EN' : 'JP'}
+          </button>
+        </div>
+      )}
+
+      {/* Center Topic Text & Judge JP Translation */}
+      <div className="relative z-10 flex flex-col items-center justify-center py-4 px-6 text-center w-full">
         <span 
           className="font-childos green-card-text font-black leading-tight tracking-tight break-words whitespace-normal w-full block"
           style={{ fontSize: '2.5rem', color: '#000000' }}
         >
           {renderFormattedText(text)}
         </span>
+
+        {isJudge && showJp && jp && (
+          <div 
+            style={{ color: '#4c1d95', WebkitTextFillColor: '#4c1d95' }}
+            className="mt-3 text-sm font-black bg-yellow-300/95 border-2 border-purple-900 px-3.5 py-1 rounded-lg shadow-md inline-block font-sans"
+          >
+            {jp}
+          </div>
+        )}
       </div>
     </div>
   );
