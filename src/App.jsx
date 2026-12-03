@@ -195,7 +195,7 @@ export default function App() {
         host: playerKey,
         status: 'lobby',
         winningScore: clampedScore,
-        selectedPacks: availablePacks,
+        selectedPacks: availablePacks.filter(pack => pack !== '小学校'),
         deck: [],
         discardPile: [],
         greenDeck: [],
