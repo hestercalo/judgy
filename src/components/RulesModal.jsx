@@ -54,6 +54,7 @@ export default function RulesModal({ isOpen, onClose }) {
             <div>• <strong className="text-purple-300">Submit Cards:</strong> Match the Green prompt with your Purple card(s) and submit.</div>
             <div>• <strong className="text-purple-300">Choosing Cards:</strong> There is no rule for what card you should pick. Just pick whatever card you think fits best!</div>
             <div>• <strong className="text-amber-300">Judge & Score:</strong> The Judge picks the winning card for +1 point.</div>
+            <div>• <strong className="text-amber-300">Point:</strong> Feel free to check the translation, but don't rely on it!</div>
           </div>
         ) : (
           <div className="flex flex-col gap-5 text-xs sm:text-sm font-bold text-zinc-200 text-left">
@@ -62,6 +63,7 @@ export default function RulesModal({ isOpen, onClose }) {
             <div>• <strong className="text-purple-300">カードを出す：</strong> 紫色のお題に合わせて、ゴールド色のカードを選んで出します。</div>
             <div>• <strong className="text-purple-300">カードを選ぶ：</strong> どのカードを選ぶべきかという決まりはありません。自分が一番ふさわしいと思うカードを選んでください！</div>
             <div>• <strong className="text-amber-300">審査と得点：</strong> 審査員（ジャッジ）が選んだカードに1ポイント入ります。</div>
+            <div>• <strong className="text-amber-300">ポイント：</strong> 日本語訳に確認しちゃってもいいけど、できるだけ見ないで、グループの皆さんと協力しましょう！</div>
           </div>
         )}
 
