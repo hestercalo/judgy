@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GreenCard, PurpleCard, CardBack } from './components/Cards';
 import RulesModal from './components/RulesModal';
 import { db } from './firebase';
-import { ref, set, get, child, update, onValue, runTransaction } from 'firebase/database';
+import { ref, set, get, child, update, onValue, runTransaction, onDisconnect, remove } from 'firebase/database';
 
 const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
@@ -24,6 +24,13 @@ export default function App() {
   const [playerHand, setPlayerHand] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
   const [submittingWinner, setSubmittingWinner] = useState(false);
+
+  const myPlayerKeyRef = useRef(null);
+  const roomRefLatestRef = useRef(null);
+
+  useEffect(() => {
+    roomRefLatestRef.current = roomData;
+  }, [roomData]);
 
   useEffect(() => {
     async function loadCards() {
@@ -69,23 +76,91 @@ export default function App() {
     loadCards();
   }, []);
 
+  // Register onDisconnect cleanup for current player slot & submission
+  useEffect(() => {
+    if (!currentRoom || !myPlayerKeyRef.current) return;
+    const pKey = myPlayerKeyRef.current;
+    const playerSlotRef = ref(db, `rooms/${currentRoom}/players/${pKey}`);
+    const submissionSlotRef = ref(db, `rooms/${currentRoom}/submissions/${pKey}`);
+
+    const discPlayer = onDisconnect(playerSlotRef);
+    const discSub = onDisconnect(submissionSlotRef);
+    discPlayer.remove().catch(() => {});
+    discSub.remove().catch(() => {});
+
+    return () => {
+      discPlayer.cancel().catch(() => {});
+      discSub.cancel().catch(() => {});
+    };
+  }, [currentRoom, roomData?.players]);
+
   useEffect(() => {
     if (!currentRoom) return;
 
     const roomRef = ref(db, `rooms/${currentRoom}`);
-    const unsubscribe = onValue(roomRef, (snapshot) => {
+    const unsubscribe = onValue(roomRef, async (snapshot) => {
       const data = snapshot.val();
-      if (data) {
-        setRoomData(data);
-        setSubmittingWinner(false);
+      if (!data) return;
 
-        if (data.status !== 'playing') {
-          setSelectedCards([]);
+      setRoomData(data);
+      setSubmittingWinner(false);
+
+      if (data.status !== 'playing') {
+        setSelectedCards([]);
+      }
+
+      const playersObj = data.players || {};
+      const myEntry =
+        (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]) ||
+        Object.values(playersObj).find(p => p.name === playerName);
+
+      if (myEntry?.initialHand && Array.isArray(myEntry.initialHand)) {
+        setPlayerHand(myEntry.initialHand);
+      }
+
+      // Host (or earliest remaining player if host left) keeps active rounds unblocked if someone drops out
+      const playerKeys = Object.keys(playersObj);
+      if (playerKeys.length === 0) return;
+
+      const hostKey = playersObj[data.host] ? data.host : playerKeys[0];
+      const amCoordinator = myPlayerKeyRef.current === hostKey;
+      if (!amCoordinator) return;
+
+      // Clean up any stale submission whose player left
+      const submissionsObj = data.submissions || {};
+      for (const subKey of Object.keys(submissionsObj)) {
+        if (!playersObj[subKey]) {
+          await remove(ref(db, `rooms/${currentRoom}/submissions/${subKey}`));
+        }
+      }
+
+      if (data.status === 'playing' || data.status === 'judging') {
+        // Reassign judge if current judge dropped out
+        if (!data.judge || !playersObj[data.judge]) {
+          const eligibleJudges = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
+          const nextJudge = (eligibleJudges.length > 0 ? eligibleJudges : playerKeys)[0];
+          const updates = { judge: nextJudge };
+
+          // If the new judge had already submitted as a player, remove their submission
+          if (submissionsObj[nextJudge]) {
+            await remove(ref(db, `rooms/${currentRoom}/submissions/${nextJudge}`));
+          }
+          await update(ref(db, `rooms/${currentRoom}`), updates);
+          return;
         }
 
-        const myEntry = Object.values(data.players || {}).find(p => p.name === playerName);
-        if (myEntry?.initialHand && Array.isArray(myEntry.initialHand)) {
-          setPlayerHand(myEntry.initialHand);
+        // Check if remaining active players have all submitted
+        const activePlayerKeys = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
+        const activeNonJudgeCount = activePlayerKeys.filter(k => k !== data.judge).length;
+        const validSubmissionsCount = Object.keys(submissionsObj).filter(
+          k => k !== data.judge && playersObj[k] && !playersObj[k]?.queuedNextRound
+        ).length;
+
+        if (data.status === 'playing' && activeNonJudgeCount > 0 && validSubmissionsCount >= activeNonJudgeCount) {
+          await update(ref(db, `rooms/${currentRoom}`), {
+            status: 'judging',
+            judgePick: null
+          });
         }
       }
     });
@@ -206,6 +281,7 @@ export default function App() {
           [playerKey]: { name: cleanName, score: 0, isHost: true }
         }
       });
+      myPlayerKeyRef.current = playerKey;
       setPlayerName(cleanName);
       setTargetScore(clampedScore);
       setCurrentRoom(newCode);
@@ -231,16 +307,31 @@ export default function App() {
     try {
       const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
       if (snapshot.exists()) {
+        const roomVal = snapshot.val();
+        const existingPlayers = Object.values(roomVal.players || {});
+        if (existingPlayers.some(p => p.name.toLowerCase() === cleanName.toLowerCase())) {
+          alert("That name is already in the room! Try another name.");
+          setJoiningRoom(false);
+          return;
+        }
+
         const playerKey = `p_${Date.now()}`;
+        const midGame = roomVal.status !== 'lobby';
+        const starterHand = midGame ? await drawFromSharedDeck(formattedCode, HAND_SIZE) : null;
 
         await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
           name: cleanName,
           score: 0,
-          isHost: false
+          isHost: false,
+          queuedNextRound: midGame,
+          initialHand: starterHand
         });
+
+        myPlayerKeyRef.current = playerKey;
         setPlayerName(cleanName);
         setCurrentRoom(formattedCode);
-        setPlayerHand([]);
+        setPlayerHand(starterHand || []);
+        setJoiningRoom(false);
       } else {
         alert("Room not found! Check your code.");
         setJoiningRoom(false);
@@ -304,6 +395,7 @@ export default function App() {
       updatedPlayers[key] = {
         ...roomData.players[key],
         score: 0,
+        queuedNextRound: false,
         initialHand: dealt
       };
     });
@@ -358,9 +450,9 @@ export default function App() {
       return;
     }
 
-    const playerKey = Object.keys(roomData.players).find(
-      k => roomData.players[k].name === playerName
-    );
+    const playerKey =
+      (myPlayerKeyRef.current && roomData.players?.[myPlayerKeyRef.current] ? myPlayerKeyRef.current : null) ||
+      Object.keys(roomData.players).find(k => roomData.players[k].name === playerName);
 
     await set(ref(db, `rooms/${currentRoom}/submissions/${playerKey}`), {
       cards: selectedCards.map(c => ({ text: c.text, jp: c.jp })),
@@ -390,10 +482,13 @@ export default function App() {
     const snapshot = await get(ref(db, `rooms/${currentRoom}`));
     const latestRoom = snapshot.val();
     if (latestRoom) {
-      const totalPlayers = Object.keys(latestRoom.players || {}).length;
-      const submissionsCount = Object.keys(latestRoom.submissions || {}).length;
+      const playersMap = latestRoom.players || {};
+      const activeNonJudgeCount = Object.keys(playersMap)
+        .filter(k => k !== latestRoom.judge && !playersMap[k]?.queuedNextRound).length;
+      const submissionsCount = Object.keys(latestRoom.submissions || {})
+        .filter(k => k !== latestRoom.judge && playersMap[k] && !playersMap[k]?.queuedNextRound).length;
 
-      if (submissionsCount >= totalPlayers - 1) {
+      if (submissionsCount >= activeNonJudgeCount) {
         await update(ref(db, `rooms/${currentRoom}`), {
           status: 'judging',
           judgePick: null
@@ -477,7 +572,24 @@ export default function App() {
     }
 
     const nextGreen = await drawNextGreenCard(currentRoom, roomData.currentGreen || null);
-    const playerKeys = Object.keys(roomData.players);
+    const playersObj = roomData.players || {};
+    const playerKeys = Object.keys(playersObj);
+
+    // Activate any hot-joined players for the new round
+    const activatedPlayers = {};
+    for (const k of playerKeys) {
+      if (playersObj[k]?.queuedNextRound) {
+        activatedPlayers[k] = {
+          ...playersObj[k],
+          queuedNextRound: false,
+          initialHand: null
+        };
+      }
+    }
+    if (Object.keys(activatedPlayers).length > 0) {
+      await update(ref(db, `rooms/${currentRoom}/players`), activatedPlayers);
+    }
+
     const currentJudgeIndex = playerKeys.indexOf(roomData.judge);
     const nextJudge = playerKeys[(currentJudgeIndex + 1) % playerKeys.length];
 
@@ -735,7 +847,7 @@ export default function App() {
               });
               const resetPlayers = {};
               Object.entries(roomData.players || {}).forEach(([k, p]) => {
-                resetPlayers[k] = { ...p, score: 0, initialHand: null };
+                resetPlayers[k] = { ...p, score: 0, queuedNextRound: false, initialHand: null };
               });
               await update(ref(db, `rooms/${currentRoom}/players`), resetPlayers);
             }}
@@ -745,13 +857,22 @@ export default function App() {
     );
   }
 
-  const isCurrentJudge = roomData.judge && roomData.players[roomData.judge]?.name === playerName;
+  const playersMap = roomData.players || {};
+  const myPlayerObj =
+    (myPlayerKeyRef.current && playersMap[myPlayerKeyRef.current]) ||
+    Object.values(playersMap).find(p => p.name === playerName);
+  const isQueuedNextRound = Boolean(myPlayerObj?.queuedNextRound);
+
+  const isCurrentJudge = !isQueuedNextRound && roomData.judge && playersMap[roomData.judge]?.name === playerName;
   const hasSubmitted = roomData.submissions && Object.keys(roomData.submissions).some(
-    k => roomData.players[k]?.name === playerName
+    k => playersMap[k]?.name === playerName
   );
   const requiredPick = roomData.currentGreen?.pick || 1;
-  const totalPlayersCount = Object.keys(roomData.players || {}).length;
-  const submissionsCount = Object.keys(roomData.submissions || {}).length;
+
+  const activePlayerKeys = Object.keys(playersMap).filter(k => !playersMap[k]?.queuedNextRound);
+  const totalPlayersCount = activePlayerKeys.length;
+  const submissionsCount = Object.keys(roomData.submissions || {})
+    .filter(k => k !== roomData.judge && playersMap[k] && !playersMap[k]?.queuedNextRound).length;
   const selectedWinnerKey = roomData.judgePick || null;
 
   const phaseGlowClass =
@@ -765,20 +886,20 @@ export default function App() {
       <div className={`w-full max-w-4xl flex justify-between items-center mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
         <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
         <div className="flex items-center flex-wrap justify-center">
-          {Object.values(roomData.players || {}).map((p, idx) => {
-            const isJudgeChip = roomData.judge && roomData.players[roomData.judge]?.name === p.name;
+          {Object.values(playersMap).map((p, idx) => {
+            const isJudgeChip = roomData.judge && playersMap[roomData.judge]?.name === p.name;
             return (
               <span
                 key={idx}
                 style={{ display: 'inline-block', marginRight: '10px' }}
                 className={`text-xs font-bold ${isJudgeChip ? 'text-purple-300' : 'text-zinc-200'}`}
               >
-                {p.name}: <strong className="text-emerald-400">{p.score || 0} pts</strong> {isJudgeChip && '👑'}
+                {p.name}: <strong className="text-emerald-400">{p.score || 0} pts</strong> {isJudgeChip && '👑'} {p.queuedNextRound && <span className="text-amber-300">(next round)</span>}
               </span>
             );
           })}
         </div>
-        <span className="text-zinc-300 text-xs font-black tracking-wider">JUDGE: <strong className="text-purple-400">{roomData.players[roomData.judge]?.name}</strong></span>
+        <span className="text-zinc-300 text-xs font-black tracking-wider">JUDGE: <strong className="text-purple-400">{playersMap[roomData.judge]?.name}</strong></span>
       </div>
 
       {/* Prompt Card */}
@@ -813,7 +934,7 @@ export default function App() {
           <div className="flex flex-wrap gap-6 justify-center">
             {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
               const isRoundWinner = roomData.roundWinner.playerKey === playerKey;
-              const ownerName = roomData.players?.[playerKey]?.name || 'Player';
+              const ownerName = playersMap?.[playerKey]?.name || 'Player';
               return (
                 <div
                   key={playerKey}
@@ -861,9 +982,20 @@ export default function App() {
             </div>
           ) : (
             <p className="mt-6 text-xs font-bold text-amber-300">
-              Waiting for {roomData.players[roomData.judge]?.name} to start the next round...
+              Waiting for {playersMap[roomData.judge]?.name} to start the next round...
             </p>
           )}
+        </div>
+      ) : isQueuedNextRound ? (
+        // --- HOT-JOINED PLAYER WAITING FOR NEXT ROUND ---
+        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+          <div
+            className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
+            style={{ width: '480px', maxWidth: '100%' }}
+          >
+            <h3 className="text-lg font-black text-emerald-300 mb-1.5">YOU&apos;RE IN!</h3>
+            <p className="text-zinc-200 text-xs font-bold">Your cards are ready—you&apos;ll jump in on the next round.</p>
+          </div>
         </div>
       ) : roomData.status === 'judging' ? (
         /* JUDGING PHASE / SUBMISSIONS REVEAL */
@@ -925,8 +1057,8 @@ export default function App() {
               <h3 className="text-xl font-black text-purple-300 mb-1.5">JUDGING IN PROGRESS!</h3>
               <p className="text-zinc-200 text-xs font-bold">
                 {selectedWinnerKey
-                  ? `${roomData.players[roomData.judge]?.name} is eyeing a card...`
-                  : `All cards submitted anonymously. ${roomData.players[roomData.judge]?.name} is reviewing them...`}
+                  ? `${playersMap[roomData.judge]?.name} is eyeing a card...`
+                  : `All cards submitted anonymously. ${playersMap[roomData.judge]?.name} is reviewing them...`}
               </p>
             </div>
 
@@ -981,7 +1113,7 @@ export default function App() {
             <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
             <p className="text-zinc-200 text-xs font-bold mb-2.5">他のプレイヤーがこのカードの意味を理解できない場合は、身振り手振りだけで説明してください！日本語は使わないでください！</p>
             <p className="text-xs font-black text-amber-400">
-              Submissions: {submissionsCount} / {totalPlayersCount - 1}
+              Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
             </p>
           </div>
 
@@ -1005,7 +1137,7 @@ export default function App() {
             <h3 className="text-lg font-black text-emerald-300 mb-1.5">COMBO SUBMITTED!</h3>
             <p className="text-zinc-200 text-xs font-bold">Waiting for other players and the judge...</p>
             <p className="text-xs text-emerald-400 font-black mt-1.5">
-              Submissions: {submissionsCount} / {totalPlayersCount - 1}
+              Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
             </p>
           </div>
 
