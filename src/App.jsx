@@ -20,6 +20,7 @@ export default function App() {
   const [currentRoom, setCurrentRoom] = useState(null);
   const [roomData, setRoomData] = useState(null);
   const [joiningRoom, setJoiningRoom] = useState(false);
+  const [totalPlayersCountAllTime, setTotalPlayersCountAllTime] = useState(null);
 
   const [playerHand, setPlayerHand] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
@@ -74,6 +75,14 @@ export default function App() {
       }
     }
     loadCards();
+  }, []);
+
+  useEffect(() => {
+    const statsRef = ref(db, 'stats/totalPlayers');
+    const unsubscribe = onValue(statsRef, (snapshot) => {
+      setTotalPlayersCountAllTime(snapshot.exists() ? snapshot.val() : 0);
+    });
+    return () => unsubscribe();
   }, []);
 
   // Register onDisconnect cleanup for current player slot & submission
@@ -254,6 +263,10 @@ export default function App() {
     return nextCard;
   };
 
+  const incrementTotalPlayers = () => {
+    runTransaction(ref(db, 'stats/totalPlayers'), (current) => (Number(current) || 0) + 1).catch(() => {});
+  };
+
   const handleCreateRoom = async () => {
     const cleanName = playerName.trim().slice(0, 12);
     if (!cleanName) {
@@ -286,6 +299,7 @@ export default function App() {
       setTargetScore(clampedScore);
       setCurrentRoom(newCode);
       setPlayerHand([]);
+      incrementTotalPlayers();
     } catch (err) {
       console.error("Error creating room:", err);
     }
@@ -332,6 +346,7 @@ export default function App() {
         setCurrentRoom(formattedCode);
         setPlayerHand(starterHand || []);
         setJoiningRoom(false);
+        incrementTotalPlayers();
       } else {
         alert("Room not found! Check your code.");
         setJoiningRoom(false);
@@ -513,44 +528,61 @@ export default function App() {
 
   const handleConfirmWinner = async () => {
     const selectedWinnerKey = roomData?.judgePick || null;
-    if (!selectedWinnerKey || submittingWinner) return;
+    if (!selectedWinnerKey || submittingWinner || !currentRoom) return;
 
     const winnerKey = selectedWinnerKey;
-    const winnerName = roomData.players[winnerKey]?.name || 'Player';
+    const winnerName = roomData.players?.[winnerKey]?.name || 'Player';
     const winningCards = roomData.submissions?.[winnerKey]?.cards || [];
-    const currentScore = roomData.players[winnerKey]?.score || 0;
-    const newScore = currentScore + 1;
     const gameGoal = roomData.winningScore || 5;
-    const reachedGoal = newScore >= gameGoal;
 
     setSubmittingWinner(true);
 
     try {
-      await update(ref(db, `rooms/${currentRoom}/players/${winnerKey}`), {
-        score: newScore
-      });
+      let didAwardPoint = false;
 
-      if (reachedGoal) {
-        await update(ref(db, `rooms/${currentRoom}`), {
-          status: 'game-over',
-          winner: winnerName,
-          judgePick: null,
-          roundWinner: null
-        });
-        return;
-      }
-
-      await update(ref(db, `rooms/${currentRoom}`), {
-        status: 'round-result',
-        judgePick: null,
-        roundWinner: {
-          playerKey: winnerKey,
-          playerName: winnerName,
-          cards: winningCards,
-          newScore: newScore,
-          isGameOver: false
+      await runTransaction(ref(db, `rooms/${currentRoom}`), (currentRoomState) => {
+        if (!currentRoomState || currentRoomState.status !== 'judging' || currentRoomState.roundWinner) {
+          return currentRoomState;
         }
+
+        const targetKey = currentRoomState.judgePick || winnerKey;
+        const targetPlayer = currentRoomState.players?.[targetKey];
+        if (!targetPlayer) {
+          return currentRoomState;
+        }
+
+        const currentScore = Number(targetPlayer.score) || 0;
+        const nextScore = currentScore + 1;
+        const reachedGoal = nextScore >= gameGoal;
+        didAwardPoint = true;
+
+        currentRoomState.players[targetKey] = {
+          ...targetPlayer,
+          score: nextScore,
+        };
+        currentRoomState.judgePick = null;
+
+        if (reachedGoal) {
+          currentRoomState.status = 'game-over';
+          currentRoomState.winner = targetPlayer.name || winnerName;
+          currentRoomState.roundWinner = null;
+        } else {
+          currentRoomState.status = 'round-result';
+          currentRoomState.roundWinner = {
+            playerKey: targetKey,
+            playerName: targetPlayer.name || winnerName,
+            cards: currentRoomState.submissions?.[targetKey]?.cards || winningCards,
+            newScore: nextScore,
+            isGameOver: false,
+          };
+        }
+
+        return currentRoomState;
       });
+
+      if (!didAwardPoint) {
+        setSubmittingWinner(false);
+      }
     } catch (err) {
       console.error("Error confirming winner:", err);
       setSubmittingWinner(false);
@@ -641,6 +673,12 @@ export default function App() {
           <div className="text-center">
             <h1 className="text-5xl sm:text-6xl font-black tracking-tight text-emerald-400 mb-1 drop-shadow-[2px_2px_0px_#000]">JUDGY</h1>
             <p className="text-zinc-300 font-bold text-xs sm:text-sm">The game where only you can be the judge! Designed to be used for educational purposes only.</p>
+
+            {totalPlayersCountAllTime !== null && (
+              <div className="mt-2 inline-block bg-zinc-900/90 border-2 border-black px-3 py-1 rounded-full text-xs font-black text-amber-300 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
+                🎮 {totalPlayersCountAllTime.toLocaleString()} players have played Judgy!
+              </div>
+            )}
 
             <RulesModal
               isOpen={!loading && showRules}
