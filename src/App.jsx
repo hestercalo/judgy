@@ -675,11 +675,11 @@ export default function App() {
             <p className="text-zinc-300 font-bold text-xs sm:text-sm">The game where only you can be the judge! Designed to be used for educational purposes only.</p>
 
             {totalPlayersCountAllTime !== null && (
-              <div className="mt-2 inline-block bg-zinc-900/90 border-2 border-black px-3 py-1 rounded-full text-xs font-black text-amber-300 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                🎮 {totalPlayersCountAllTime.toLocaleString()} players have played Judgy!
-              </div>
-            )}
-
+             <p className="mt-2 text-xs font-bold text-zinc-300">
+              {totalPlayersCountAllTime.toLocaleString()} players have played Judgy!
+             </p>
+           )} 
+           
             <RulesModal
               isOpen={!loading && showRules}
               onClose={() => setShowRules(false)}
