@@ -676,10 +676,10 @@ export default function App() {
 
             {totalPlayersCountAllTime !== null && (
              <p className="mt-2 text-xs font-bold text-zinc-300">
-              {totalPlayersCountAllTime.toLocaleString()} players have played Judgy!
+              {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
              </p>
            )} 
-           
+
             <RulesModal
               isOpen={!loading && showRules}
               onClose={() => setShowRules(false)}
