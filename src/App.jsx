@@ -267,6 +267,8 @@ export default function App() {
     runTransaction(ref(db, 'stats/totalPlayers'), (current) => (Number(current) || 0) + 1).catch(() => {});
   };
 
+  const getScoreKey = (name) => encodeURIComponent(name.trim().toLowerCase());
+
   const handleCreateRoom = async () => {
     const cleanName = playerName.trim().slice(0, 12);
     if (!cleanName) {
@@ -290,8 +292,12 @@ export default function App() {
         greenDiscard: [],
         judgePick: null,
         roundWinner: null,
+        scores: {
+          [getScoreKey(cleanName)]: 0
+        },
+        hands: {},
         players: {
-          [playerKey]: { name: cleanName, score: 0, isHost: true }
+          [playerKey]: { name: cleanName, score: 0, isHost: true, hand: null }
         }
       });
       myPlayerKeyRef.current = playerKey;
@@ -322,31 +328,70 @@ export default function App() {
       const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
       if (snapshot.exists()) {
         const roomVal = snapshot.val();
-        const existingPlayers = Object.values(roomVal.players || {});
-        if (existingPlayers.some(p => p.name.toLowerCase() === cleanName.toLowerCase())) {
-          alert("That name is already in the room! Try another name.");
-          setJoiningRoom(false);
-          return;
+        const existingEntries = Object.entries(roomVal.players || {});
+        const matchingEntry = existingEntries.find(
+          ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
+        );
+
+        const isRejoining = Boolean(matchingEntry);
+        const playerKey = isRejoining ? matchingEntry[0] : `p_${Date.now()}`;
+        const existingPlayer = isRejoining ? matchingEntry[1] : null;
+        const midGame = roomVal.status !== 'lobby';
+        const nameKey = getScoreKey(cleanName);
+        const savedScore = Number(roomVal.scores?.[nameKey] ?? existingPlayer?.score ?? 0) || 0;
+        const savedHand = roomVal.hands?.[nameKey];
+        const hasSavedProgress = roomVal.scores?.[nameKey] !== undefined || (Array.isArray(savedHand) && savedHand.length > 0);
+
+        let starterHand = null;
+        if (midGame) {
+          if (Array.isArray(savedHand) && savedHand.length > 0) {
+            starterHand = savedHand;
+          } else if (Array.isArray(existingPlayer?.hand) && existingPlayer.hand.length > 0) {
+            starterHand = existingPlayer.hand;
+          } else if (Array.isArray(existingPlayer?.initialHand) && existingPlayer.initialHand.length > 0) {
+            starterHand = existingPlayer.initialHand;
+          } else {
+            let drawn = await drawFromSharedDeck(formattedCode, HAND_SIZE);
+            if (drawn.length < HAND_SIZE) {
+              const roomPacks = Array.isArray(roomVal.selectedPacks) && roomVal.selectedPacks.length > 0
+                ? roomVal.selectedPacks
+                : availablePacks;
+              const fallbackPool = shuffleArray(purpleCards.filter(c => roomPacks.includes(c.pack)));
+              drawn = [...drawn, ...fallbackPool.slice(0, HAND_SIZE - drawn.length)];
+            }
+            starterHand = drawn;
+          }
         }
 
-        const playerKey = `p_${Date.now()}`;
-        const midGame = roomVal.status !== 'lobby';
-        const starterHand = midGame ? await drawFromSharedDeck(formattedCode, HAND_SIZE) : null;
+        await update(ref(db, `rooms/${formattedCode}/scores`), {
+          [nameKey]: savedScore
+        });
+
+        if (midGame && starterHand) {
+          await update(ref(db, `rooms/${formattedCode}/hands`), {
+            [nameKey]: starterHand
+          });
+        }
 
         await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
-          name: cleanName,
-          score: 0,
-          isHost: false,
-          queuedNextRound: midGame,
+          name: existingPlayer?.name || cleanName,
+          score: savedScore,
+          isHost: Boolean(existingPlayer?.isHost),
+          queuedNextRound: midGame
+            ? (isRejoining ? Boolean(existingPlayer?.queuedNextRound) : !hasSavedProgress)
+            : false,
+          hand: starterHand,
           initialHand: starterHand
         });
 
         myPlayerKeyRef.current = playerKey;
-        setPlayerName(cleanName);
+        setPlayerName(existingPlayer?.name || cleanName);
         setCurrentRoom(formattedCode);
         setPlayerHand(starterHand || []);
         setJoiningRoom(false);
-        incrementTotalPlayers();
+        if (!isRejoining && !hasSavedProgress) {
+          incrementTotalPlayers();
+        }
       } else {
         alert("Room not found! Check your code.");
         setJoiningRoom(false);
@@ -378,6 +423,12 @@ export default function App() {
   };
 
   const handleStartGame = async () => {
+    const playerKeys = Object.keys(roomData.players || {});
+    if (playerKeys.length < 3) {
+      alert("You need at least 3 players in the lobby to start the game!");
+      return;
+    }
+
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
       : availablePacks;
@@ -385,7 +436,6 @@ export default function App() {
     const filteredGreen = greenCards.filter(c => activePacks.includes(c.pack));
     const filteredPurple = purpleCards.filter(c => activePacks.includes(c.pack));
 
-    const playerKeys = Object.keys(roomData.players || {});
     const neededPurpleCards = playerKeys.length * HAND_SIZE;
 
     if (filteredGreen.length === 0) {
@@ -403,14 +453,23 @@ export default function App() {
 
     let shuffledPurple = shuffleArray(filteredPurple);
     const updatedPlayers = {};
+    const resetScores = {};
+    const initialHandsMap = {};
 
     playerKeys.forEach((key) => {
       const dealt = shuffledPurple.slice(0, HAND_SIZE);
       shuffledPurple = shuffledPurple.slice(HAND_SIZE);
+      const pName = roomData.players[key].name;
+      if (pName) {
+        const nameKey = getScoreKey(pName);
+        resetScores[nameKey] = 0;
+        initialHandsMap[nameKey] = dealt;
+      }
       updatedPlayers[key] = {
         ...roomData.players[key],
         score: 0,
         queuedNextRound: false,
+        hand: dealt,
         initialHand: dealt
       };
     });
@@ -424,6 +483,8 @@ export default function App() {
       greenDiscard: [],
       deck: shuffledPurple,
       discardPile: [],
+      scores: resetScores,
+      hands: initialHandsMap,
       players: updatedPlayers,
       judge: randomJudge,
       submissions: null,
@@ -474,24 +535,25 @@ export default function App() {
       playerKey: playerKey
     });
 
-    // Clear initialHand snapshot so subsequent draws aren't overwritten
-    await update(ref(db, `rooms/${currentRoom}/players/${playerKey}`), {
-      initialHand: null
-    });
-
-    // Move submitted cards into the room's shared discard pile
-    const discardRef = ref(db, `rooms/${currentRoom}/discardPile`);
-    await runTransaction(discardRef, (currentDiscard) => {
-      const existing = Array.isArray(currentDiscard) ? currentDiscard : [];
-      return [...existing, ...selectedCards];
-    });
-
     // Remove submitted cards from player's hand and draw replacements from shared deck
     const submittedKeys = selectedCards.map(c => c.uniqueKey);
     const remainingHand = playerHand.filter(c => !submittedKeys.includes(c.uniqueKey));
     const replacementCards = await drawFromSharedDeck(currentRoom, selectedCards.length);
+    const nextHand = [...remainingHand, ...replacementCards];
 
-    setPlayerHand([...remainingHand, ...replacementCards]);
+    await update(ref(db, `rooms/${currentRoom}/players/${playerKey}`), {
+      hand: nextHand,
+      initialHand: null
+    });
+
+    const resolvedName = roomData.players?.[playerKey]?.name || playerName;
+    if (resolvedName) {
+      await update(ref(db, `rooms/${currentRoom}/hands`), {
+        [getScoreKey(resolvedName)]: nextHand
+      });
+    }
+
+    setPlayerHand(nextHand);
     setSelectedCards([]);
 
     const snapshot = await get(ref(db, `rooms/${currentRoom}`));
@@ -560,6 +622,12 @@ export default function App() {
           ...targetPlayer,
           score: nextScore,
         };
+        if (targetPlayer.name) {
+          currentRoomState.scores = {
+            ...(currentRoomState.scores || {}),
+            [getScoreKey(targetPlayer.name)]: nextScore,
+          };
+        }
         currentRoomState.judgePick = null;
 
         if (reachedGoal) {
@@ -738,6 +806,8 @@ export default function App() {
   if (roomData.status === 'lobby') {
     const myPlayerEntry = Object.entries(roomData.players || {}).find(([_, p]) => p.name === playerName);
     const isHost = myPlayerEntry ? myPlayerEntry[1].isHost : false;
+    const lobbyPlayers = Object.values(roomData.players || {});
+    const canStartGame = lobbyPlayers.length >= 3;
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
       : availablePacks;
@@ -826,7 +896,7 @@ export default function App() {
           <div className="flex flex-col items-center w-full">
             <h3 className="text-xs font-black text-zinc-300 uppercase tracking-wider mb-3 w-full text-left">Players in Lobby:</h3>
             <ul className="flex flex-col gap-2.5 mb-5 w-full items-center box-border">
-              {Object.values(roomData.players || {}).map((p, idx) => (
+              {lobbyPlayers.map((p, idx) => (
                 <li key={idx} className="bg-zinc-900 px-4 py-3 rounded-2xl border-4 border-black flex items-center justify-between shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] w-full max-w-4/5 mx-auto box-border">
                   <span className="font-bold text-white text-sm truncate pr-2">{p.name} {p.isHost && '👑'}</span>
                 </li>
@@ -834,8 +904,13 @@ export default function App() {
             </ul>
 
             {isHost ? (
-              <div className="flex justify-center w-full pt-2">
-                <StartGameButton onClick={handleStartGame} />
+              <div className="flex flex-col items-center w-full pt-2 gap-2">
+                <StartGameButton onClick={handleStartGame} disabled={!canStartGame} />
+                {!canStartGame && (
+                  <p className="text-xs font-bold text-amber-300">
+                    Need at least 3 players to start ({lobbyPlayers.length}/3)
+                  </p>
+                )}
               </div>
             ) : (
               <div className="text-center text-amber-300 font-bold bg-amber-950/80 border-4 border-gold-600 p-3.5 rounded-2xl shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] w-full box-border text-sm">
@@ -876,18 +951,27 @@ export default function App() {
 
           <PlayAgainButton
             onClick={async () => {
+              const resetScores = {};
+              const resetHands = {};
+              const resetPlayers = {};
+              Object.entries(roomData.players || {}).forEach(([k, p]) => {
+                if (p.name) {
+                  const nameKey = getScoreKey(p.name);
+                  resetScores[nameKey] = 0;
+                  resetHands[nameKey] = null;
+                }
+                resetPlayers[k] = { ...p, score: 0, queuedNextRound: false, hand: null, initialHand: null };
+              });
               await update(ref(db, `rooms/${currentRoom}`), {
                 status: 'lobby',
                 winner: null,
                 submissions: null,
                 judgePick: null,
-                roundWinner: null
+                roundWinner: null,
+                scores: resetScores,
+                hands: resetHands,
+                players: resetPlayers
               });
-              const resetPlayers = {};
-              Object.entries(roomData.players || {}).forEach(([k, p]) => {
-                resetPlayers[k] = { ...p, score: 0, queuedNextRound: false, initialHand: null };
-              });
-              await update(ref(db, `rooms/${currentRoom}/players`), resetPlayers);
             }}
           />
         </div>
@@ -1287,12 +1371,17 @@ function JoinRoomButton({ onClick, disabled = false }) {
 }
 
 // --- CUSTOM START GAME BUTTON COMPONENT ---
-function StartGameButton({ onClick }) {
+function StartGameButton({ onClick, disabled = false }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="group relative border-none bg-transparent p-0 transition-transform duration-150 select-none hover:scale-105 active:scale-95 cursor-pointer inline-flex items-center justify-center"
+      disabled={disabled}
+      className={`group relative border-none bg-transparent p-0 transition-transform duration-150 select-none inline-flex items-center justify-center ${
+        disabled
+          ? 'opacity-50 cursor-not-allowed grayscale'
+          : 'hover:scale-105 active:scale-95 cursor-pointer'
+      }`}
     >
       <img
         src={`${import.meta.env.BASE_URL}start-game-button.png`}
