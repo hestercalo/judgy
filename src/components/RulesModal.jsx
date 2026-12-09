@@ -63,7 +63,7 @@ export default function RulesModal({ isOpen, onClose }) {
             <div>• <strong className="text-purple-300">カードを出す：</strong> 紫色のお題に合わせて、ゴールド色のカードを選んで出します。</div>
             <div>• <strong className="text-purple-300">カードを選ぶ：</strong> どのカードを選ぶべきかという決まりはありません。自分が一番ふさわしいと思うカードを選んでください！</div>
             <div>• <strong className="text-amber-300">審査と得点：</strong> 審査員（ジャッジ）が選んだカードに1ポイント入ります。</div>
-            <div>• <strong className="text-amber-300">ポイント：</strong> 日本語訳に確認しちゃってもいいけど、できるだけ見ないで、グループの皆さんと協力しましょう！</div>
+            <div>• <strong className="text-amber-300">ポイント：</strong> 日本語訳を確認しちゃってもいいけど、できるだけ見ないで、グループの皆さんと協力しましょう！</div>
           </div>
         )}
 
