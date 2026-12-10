@@ -368,7 +368,7 @@ export default function App() {
   const handleCreateRoom = async () => {
     const cleanName = playerName.trim().slice(0, 12);
     if (!cleanName) {
-      alert("Please enter your name first!　名前を入力してからロビーを作ってください！");
+      alert("Please enter your name first! 名前を入力してからロビーを作ってください！");
       return;
     }
 
@@ -409,94 +409,94 @@ export default function App() {
   };
 
   const handleJoinRoom = async () => {
-  if (joiningRoom) return;
+    if (joiningRoom) return;
 
-  const cleanName = playerName.trim().slice(0, 12);
-  if (!cleanName || !roomCode.trim()) {
-    alert("Please enter your name and a room code!　名前とルームコードを入力してからロビーに入ってください！");
-    return;
-  }
+    const cleanName = playerName.trim().slice(0, 12);
+    if (!cleanName || !roomCode.trim()) {
+      alert("Please enter your name and a room code! 名前とルームコードを入力してからロビーに入ってください！");
+      return;
+    }
 
-  const formattedCode = roomCode.toUpperCase().trim();
-  const dbRef = ref(db);
-  setJoiningRoom(true);
+    const formattedCode = roomCode.toUpperCase().trim();
+    const dbRef = ref(db);
+    setJoiningRoom(true);
 
-  try {
-    const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
-    if (snapshot.exists()) {
-      const roomVal = snapshot.val();
-      const existingEntries = Object.entries(roomVal.players || {});
-      const matchingEntry = existingEntries.find(
-        ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
-      );
+    try {
+      const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
+      if (snapshot.exists()) {
+        const roomVal = snapshot.val();
+        const existingEntries = Object.entries(roomVal.players || {});
+        const matchingEntry = existingEntries.find(
+          ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
+        );
 
-      // Block if someone with that name is already active in the room
-      if (matchingEntry) {
-        alert("That name is already taken in this room! Pick another name.");
-        setJoiningRoom(false);
-        return;
-      }
-
-      const playerKey = `p_${Date.now()}`;
-      const midGame = roomVal.status !== 'lobby';
-      const nameKey = getScoreKey(cleanName);
-      const savedScore = Number(roomVal.scores?.[nameKey] ?? 0) || 0;
-      const savedHand = roomVal.hands?.[nameKey];
-      const hasSavedProgress = roomVal.scores?.[nameKey] !== undefined || (Array.isArray(savedHand) && savedHand.length > 0);
-
-      let starterHand = null;
-      if (midGame) {
-        if (Array.isArray(savedHand) && savedHand.length > 0) {
-          starterHand = savedHand;
-        } else {
-          let drawn = await drawFromSharedDeck(formattedCode, HAND_SIZE);
-          if (drawn.length < HAND_SIZE) {
-            const roomPacks = Array.isArray(roomVal.selectedPacks) && roomVal.selectedPacks.length > 0
-              ? roomVal.selectedPacks
-              : availablePacks;
-            const fallbackPool = shuffleArray(purpleCards.filter(c => roomPacks.includes(c.pack)));
-            drawn = [...drawn, ...fallbackPool.slice(0, HAND_SIZE - drawn.length)];
-          }
-          starterHand = drawn;
+        // Block if someone with that name is already active in the room
+        if (matchingEntry) {
+          alert("That name is already taken in this room! Pick another name.");
+          setJoiningRoom(false);
+          return;
         }
-      }
 
-      await update(ref(db, `rooms/${formattedCode}/scores`), {
-        [nameKey]: savedScore
-      });
+        const playerKey = `p_${Date.now()}`;
+        const midGame = roomVal.status !== 'lobby';
+        const nameKey = getScoreKey(cleanName);
+        const savedScore = Number(roomVal.scores?.[nameKey] ?? 0) || 0;
+        const savedHand = roomVal.hands?.[nameKey];
+        const hasSavedProgress = roomVal.scores?.[nameKey] !== undefined || (Array.isArray(savedHand) && savedHand.length > 0);
 
-      if (midGame && starterHand) {
-        await update(ref(db, `rooms/${formattedCode}/hands`), {
-          [nameKey]: starterHand
+        let starterHand = null;
+        if (midGame) {
+          if (Array.isArray(savedHand) && savedHand.length > 0) {
+            starterHand = savedHand;
+          } else {
+            let drawn = await drawFromSharedDeck(formattedCode, HAND_SIZE);
+            if (drawn.length < HAND_SIZE) {
+              const roomPacks = Array.isArray(roomVal.selectedPacks) && roomVal.selectedPacks.length > 0
+                ? roomVal.selectedPacks
+                : availablePacks;
+              const fallbackPool = shuffleArray(purpleCards.filter(c => roomPacks.includes(c.pack)));
+              drawn = [...drawn, ...fallbackPool.slice(0, HAND_SIZE - drawn.length)];
+            }
+            starterHand = drawn;
+          }
+        }
+
+        await update(ref(db, `rooms/${formattedCode}/scores`), {
+          [nameKey]: savedScore
         });
-      }
 
-      await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
-        name: cleanName,
-        score: savedScore,
-        isHost: false,
-        queuedNextRound: midGame ? !hasSavedProgress : false,
-        hand: starterHand,
-        initialHand: starterHand
-      });
+        if (midGame && starterHand) {
+          await update(ref(db, `rooms/${formattedCode}/hands`), {
+            [nameKey]: starterHand
+          });
+        }
 
-      myPlayerKeyRef.current = playerKey;
-      setPlayerName(cleanName);
-      setCurrentRoom(formattedCode);
-      setPlayerHand(starterHand || []);
-      setJoiningRoom(false);
-      if (!hasSavedProgress) {
-        incrementTotalPlayers();
+        await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
+          name: cleanName,
+          score: savedScore,
+          isHost: false,
+          queuedNextRound: midGame ? !hasSavedProgress : false,
+          hand: starterHand,
+          initialHand: starterHand
+        });
+
+        myPlayerKeyRef.current = playerKey;
+        setPlayerName(cleanName);
+        setCurrentRoom(formattedCode);
+        setPlayerHand(starterHand || []);
+        setJoiningRoom(false);
+        if (!hasSavedProgress) {
+          incrementTotalPlayers();
+        }
+      } else {
+        alert("Room not found! Check your code.");
+        setJoiningRoom(false);
       }
-    } else {
-      alert("Room not found! Check your code.");
+    } catch (err) {
+      console.error("Error joining room:", err);
       setJoiningRoom(false);
     }
-  } catch (err) {
-    console.error("Error joining room:", err);
-    setJoiningRoom(false);
-  }
-};
+  };
 
   const handleTogglePack = async (packName) => {
     if (!currentRoom || !roomData) return;
@@ -517,6 +517,13 @@ export default function App() {
       selectedPacks: updatedPacks
     });
   };
+
+  const handleStartGame = async () => {
+    const playerKeys = Object.keys(roomData.players || {});
+    if (playerKeys.length < 3) {
+      alert("You need at least 3 players in the lobby to start the game!");
+      return;
+    }
 
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
@@ -811,12 +818,12 @@ export default function App() {
         style={{ animation: 'dsJudgeFade 3.2s ease-in-out forwards' }}
       >
         <div
-         className="w-screen py-6 px-4 text-center border-y-4 border-amber-400 backdrop-blur-[2px]"
-         style={{
-          backgroundColor: 'rgba(140, 82, 255, 0.88)',
-          boxShadow: '0 0 40px rgba(0, 0, 0, 0.85)'
-         }}
-      >
+          className="w-screen py-6 px-4 text-center border-y-4 border-amber-400 backdrop-blur-[2px]"
+          style={{
+            backgroundColor: 'rgba(140, 82, 255, 0.88)',
+            boxShadow: '0 0 40px rgba(0, 0, 0, 0.85)'
+          }}
+        >
           <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.45em] text-amber-300/90 mb-1 drop-shadow-[2px_2px_0px_#000]">
             TURN BEGINS
           </p>
@@ -893,10 +900,10 @@ export default function App() {
             <p className="text-zinc-300 font-bold text-xs sm:text-sm">The game where only you can be the judge! Designed to be used for educational purposes only.</p>
 
             {totalPlayersCountAllTime !== null && (
-             <p className="mt-2 text-xs font-bold text-zinc-300">
-              {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
-             </p>
-           )} 
+              <p className="mt-2 text-xs font-bold text-zinc-300">
+                {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+              </p>
+            )}
 
             <RulesModal
               isOpen={!loading && showRules}
@@ -978,7 +985,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleLeaveRoom}
-                className="mt-2 px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border-2 border-black text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer transition-all"
+                className="mt-2 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
               >
                 Leave Room
               </button>
@@ -986,16 +993,31 @@ export default function App() {
             <div className="text-right">
               <span className="text-xs text-amber-400 uppercase tracking-widest font-black">Winning Score</span>
               {isHost ? (
-                <input
-                  type="number"
-                  min={1}
-                  max={15}
-                  value={roomData.winningScore || 5}
-                  onChange={(e) => handleUpdateWinningScore(e.target.value)}
-                  className="w-20 bg-zinc-900 border-2 border-black rounded-lg text-amber-400 font-black text-lg text-center px-2 py-0.5 mt-1 focus:outline-none focus:border-gold-400"
-                />
+                <div className="flex justify-end mt-1">
+                  <div className="inline-flex items-center gap-1.5 bg-zinc-900 border-4 border-black rounded-xl p-1 shadow-[3px_3px_0px_#000]">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateWinningScore((roomData.winningScore || 5) - 1)}
+                      className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border-2 border-black font-black text-sm flex items-center justify-center cursor-pointer active:scale-95"
+                    >
+                      -
+                    </button>
+                    <span className="min-w-[2.2rem] text-center text-amber-400 font-black text-base">
+                      {roomData.winningScore || 5}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateWinningScore((roomData.winningScore || 5) + 1)}
+                      className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border-2 border-black font-black text-sm flex items-center justify-center cursor-pointer active:scale-95"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
               ) : (
-                <p className="text-2xl font-black text-amber-300">{roomData.winningScore || 5} pts</p>
+                <p className="text-2xl font-black text-amber-300 drop-shadow-[2px_2px_0px_#000]">
+                  {roomData.winningScore || 5} pts
+                </p>
               )}
             </div>
           </div>
@@ -1175,7 +1197,7 @@ export default function App() {
           <button
             type="button"
             onClick={handleLeaveRoom}
-            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border-2 border-black text-[11px] font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer transition-all"
+            className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-[11px] font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
           >
             Leave
           </button>
