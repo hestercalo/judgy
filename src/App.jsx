@@ -518,13 +518,6 @@ export default function App() {
     });
   };
 
-  const handleStartGame = async () => {
-    const playerKeys = Object.keys(roomData.players || {});
-    if (playerKeys.length < 3) {
-      alert("You need at least 3 players in the lobby to start the game!");
-      return;
-    }
-
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
       : availablePacks;
@@ -1074,7 +1067,7 @@ export default function App() {
                 <StartGameButton onClick={handleStartGame} disabled={!canStartGame} />
                 {!canStartGame && (
                   <p className="text-xs font-bold text-amber-300">
-                    Need at least 3 players to start ({lobbyPlayers.length}/3)
+                    Need at least 3 players to start!
                   </p>
                 )}
               </div>
