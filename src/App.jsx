@@ -1067,7 +1067,7 @@ export default function App() {
                 <StartGameButton onClick={handleStartGame} disabled={!canStartGame} />
                 {!canStartGame && (
                   <p className="text-xs font-bold text-amber-300">
-                    Need at least 3 players to start!
+                    Need at least 3 players to start the game!
                   </p>
                 )}
               </div>
