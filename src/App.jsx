@@ -3,6 +3,7 @@ import { GreenCard, PurpleCard, CardBack } from './components/Cards';
 import RulesModal from './components/RulesModal';
 import { db } from './firebase';
 import { ref, set, get, child, update, onValue, runTransaction, onDisconnect, remove } from 'firebase/database';
+import { sound } from './utils/sound';
 
 const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
@@ -22,6 +23,7 @@ export default function App() {
   const [roomData, setRoomData] = useState(null);
   const [joiningRoom, setJoiningRoom] = useState(false);
   const [totalPlayersCountAllTime, setTotalPlayersCountAllTime] = useState(null);
+  const [isMuted, setIsMuted] = useState(false);
 
   const [playerHand, setPlayerHand] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
@@ -33,6 +35,17 @@ export default function App() {
   const discSubRef = useRef(null);
   const lastSeenBannerIdRef = useRef(null);
   const bannerTimerRef = useRef(null);
+  const prevStatusRef = useRef(null);
+
+  const handleToggleMute = () => {
+    sound.unlock();
+    const nextMuted = !isMuted;
+    sound.setMuted(nextMuted, true);
+    setIsMuted(nextMuted);
+    if (!nextMuted) {
+      sound.cardTap();
+    }
+  };
 
   useEffect(() => {
     async function loadCards() {
@@ -162,12 +175,20 @@ export default function App() {
 
       const playersObj = data.players || {};
 
+      const amHost = Boolean(
+        (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]?.isHost) ||
+        Object.values(playersObj).find(p => p.name === playerName)?.isHost
+      );
+      sound.syncRoleDefault(amHost);
+      setIsMuted(sound.muted);
+
       // Trigger Dark Souls-style NEW JUDGE banner whenever a new turn/judge announcement arrives
       const banner = data.judgeBanner;
       if (banner && banner.id && banner.id !== lastSeenBannerIdRef.current) {
         lastSeenBannerIdRef.current = banner.id;
         const resolvedJudgeName = banner.judgeName || playersObj[data.judge]?.name || 'Player';
         setActiveJudgeBanner({ id: banner.id, judgeName: resolvedJudgeName });
+        sound.newJudge();
         if (bannerTimerRef.current) {
           clearTimeout(bannerTimerRef.current);
         }
@@ -175,6 +196,17 @@ export default function App() {
           setActiveJudgeBanner(null);
         }, 3200);
       }
+
+      if (prevStatusRef.current && prevStatusRef.current !== data.status) {
+        if (data.status === 'judging') {
+          sound.allSubmitted();
+        } else if (data.status === 'round-result') {
+          sound.roundWinner();
+        } else if (data.status === 'game-over') {
+          sound.gameOver();
+        }
+      }
+      prevStatusRef.current = data.status;
 
       const myEntry =
         (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]) ||
@@ -256,6 +288,7 @@ export default function App() {
 
     myPlayerKeyRef.current = null;
     lastSeenBannerIdRef.current = null;
+    prevStatusRef.current = null;
     setActiveJudgeBanner(null);
     setCurrentRoom(null);
     setRoomData(null);
@@ -366,6 +399,7 @@ export default function App() {
   const getScoreKey = (name) => encodeURIComponent(name.trim().toLowerCase());
 
   const handleCreateRoom = async () => {
+    sound.unlock();
     const cleanName = playerName.trim().slice(0, 12);
     if (!cleanName) {
       alert("Please enter your name first! 名前を入力してからロビーを作ってください！");
@@ -409,6 +443,7 @@ export default function App() {
   };
 
   const handleJoinRoom = async () => {
+    sound.unlock();
     if (joiningRoom) return;
 
     const cleanName = playerName.trim().slice(0, 12);
@@ -500,6 +535,7 @@ export default function App() {
 
   const handleTogglePack = async (packName) => {
     if (!currentRoom || !roomData) return;
+    sound.cardTap();
     const currentSelected = Array.isArray(roomData.selectedPacks)
       ? roomData.selectedPacks
       : availablePacks;
@@ -606,6 +642,7 @@ export default function App() {
   };
 
   const handleCardClick = (card) => {
+    sound.cardTap();
     const requiredPick = roomData.currentGreen?.pick || 1;
     const selectedIndex = selectedCards.findIndex(c => c.uniqueKey === card.uniqueKey);
 
@@ -656,6 +693,7 @@ export default function App() {
 
     setPlayerHand(nextHand);
     setSelectedCards([]);
+    sound.submitCombo();
 
     const snapshot = await get(ref(db, `rooms/${currentRoom}`));
     const latestRoom = snapshot.val();
@@ -684,6 +722,7 @@ export default function App() {
       await update(ref(db, `rooms/${currentRoom}`), {
         judgePick: nextKey
       });
+      sound.judgeHover();
     } catch (err) {
       console.error("Error syncing judge pick:", err);
     }
@@ -946,7 +985,7 @@ export default function App() {
                   maxLength={4}
                   value={roomCode}
                   onChange={(e) => setRoomCode(e.target.value)}
-                  className="w-full box-border bg-zinc-900 border-4 border-black rounded-xl px-3 py-2.5 text-white uppercase text-center tracking-widest font-black text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-400/30 shadow-[2px_2px_0px_rgba(0,0,0,1)] transition-all"
+                  className="w-full box-border bg-zinc-900 border-4 border-black rounded-xl px-3 py-2.5 text-white uppercase text-center tracking-widest font-black text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-400/30 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all"
                 />
               </div>
               <div className="flex shrink-0" style={{ marginLeft: '-60px' }}>
@@ -982,13 +1021,27 @@ export default function App() {
             <div>
               <span className="text-xs text-emerald-400 uppercase tracking-widest font-black">Room Code</span>
               <h2 className="text-4xl font-black tracking-widest text-white">{currentRoom}</h2>
-              <button
-                type="button"
-                onClick={handleLeaveRoom}
-                className="mt-2 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
-              >
-                Leave Room
-              </button>
+              <div className="flex items-center gap-2 flex-wrap mt-2">
+                <button
+                  type="button"
+                  onClick={handleLeaveRoom}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
+                >
+                  Leave Room
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleMute}
+                  title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+                  className={`px-2.5 py-1.5 rounded-xl border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all ${
+                    isMuted
+                      ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                      : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+                  }`}
+                >
+                  {isMuted ? '🔇 Muted' : '🔊 Sound'}
+                </button>
+              </div>
             </div>
             <div className="text-right">
               <span className="text-xs text-amber-400 uppercase tracking-widest font-black">Winning Score</span>
@@ -1192,7 +1245,7 @@ export default function App() {
 
       {/* Header & Scoreboard */}
       <div className={`w-full max-w-4xl flex justify-between items-center gap-3 mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
           <button
             type="button"
@@ -1200,6 +1253,18 @@ export default function App() {
             className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-[11px] font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
           >
             Leave
+          </button>
+          <button
+            type="button"
+            onClick={handleToggleMute}
+            title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
+            className={`px-2.5 py-1 rounded-xl border-4 border-black text-[11px] font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all ${
+              isMuted
+                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
+                : 'bg-emerald-500 hover:bg-emerald-400 text-black'
+            }`}
+          >
+            {isMuted ? '🔇' : '🔊'}
           </button>
         </div>
         <div className="flex items-center flex-wrap justify-center">
