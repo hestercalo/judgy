@@ -10,6 +10,21 @@ const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
 const CARD_CACHE_KEY = `judgy_card_cache_${SHEET_ID}`;
 
+const THEME = {
+  gold: '#ffd21f',
+  goldSoft: 'rgba(255, 210, 31, 0.16)',
+  goldGlow: 'rgba(255, 210, 31, 0.85)',
+  purple: '#8c52ff',
+  purpleTranslucent: 'rgba(140, 82, 255, 0.88)',
+  purpleActive: 'rgba(140, 82, 255, 0.94)',
+  purpleSoft: 'rgba(140, 82, 255, 0.22)',
+  ink: '#000000',
+  panelDark: '#141320',
+  surfaceDark: '#1b192b',
+  textLight: '#ffffff',
+  textMuted: '#c4b5fd',
+};
+
 export default function App() {
   const [greenCards, setGreenCards] = useState([]);
   const [purpleCards, setPurpleCards] = useState([]);
@@ -895,16 +910,24 @@ export default function App() {
         style={{ animation: 'dsJudgeFade 3.2s ease-in-out forwards' }}
       >
         <div
-          className="w-screen py-6 px-4 text-center border-y-4 border-amber-400 backdrop-blur-[2px]"
+          className="w-screen py-6 px-4 text-center backdrop-blur-[2px]"
           style={{
-            backgroundColor: 'rgba(140, 82, 255, 0.88)',
+            backgroundColor: THEME.purpleTranslucent,
+            borderTop: `4px solid ${THEME.gold}`,
+            borderBottom: `4px solid ${THEME.gold}`,
             boxShadow: '0 0 40px rgba(0, 0, 0, 0.85)'
           }}
         >
-          <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.45em] text-amber-300/90 mb-1 drop-shadow-[2px_2px_0px_#000]">
+          <p
+            className="text-[11px] sm:text-xs font-black uppercase tracking-[0.45em] mb-1 drop-shadow-[2px_2px_0px_#000]"
+            style={{ color: THEME.gold }}
+          >
             TURN BEGINS
           </p>
-          <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.22em] text-amber-400 drop-shadow-[3px_3px_0px_#000]">
+          <h2
+            className="text-2xl sm:text-4xl font-black uppercase tracking-[0.22em] drop-shadow-[3px_3px_0px_#000]"
+            style={{ color: THEME.gold }}
+          >
             NEW JUDGE: {activeJudgeBanner.judgeName}
           </h2>
         </div>
@@ -940,14 +963,26 @@ export default function App() {
       <div className="min-h-screen comic-bg flex items-center justify-center p-6">
         {bannerStyleTag}
         <div
-          className="comic-panel p-6 rounded-3xl flex flex-col items-center comic-glow-gold shadow-2xl box-border gap-6 bg-[#18181f]"
+          className="comic-panel p-6 rounded-3xl flex flex-col items-center comic-glow-gold shadow-2xl box-border gap-5"
           style={{ width: '480px', maxWidth: '100%' }}
         >
           <div className="text-center w-full">
-            <h2 className="text-2xl font-black tracking-widest text-emerald-400 drop-shadow-[2px_2px_0px_#000]">LOADING GAME</h2>
+            <h2
+              className="text-2xl font-black tracking-widest drop-shadow-[2px_2px_0px_#000]"
+              style={{ color: THEME.gold }}
+            >
+              LOADING GAME
+            </h2>
           </div>
 
-          <div className="w-full rounded-2xl border-4 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] overflow-hidden bg-[#18181f]">
+          <div
+            className="w-full rounded-2xl overflow-hidden"
+            style={{
+              backgroundColor: THEME.panelDark,
+              border: `3px solid ${THEME.ink}`,
+              boxShadow: `3px 3px 0px ${THEME.ink}`,
+            }}
+          >
             <img
               src={`${import.meta.env.BASE_URL}loading-screen.gif`}
               alt="Loading Judgy..."
@@ -955,7 +990,15 @@ export default function App() {
             />
           </div>
 
-          <div className="text-center text-emerald-300 font-bold bg-zinc-900 border-4 border-black p-3.5 rounded-2xl shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] w-full box-border text-sm animate-pulse">
+          <div
+            className="text-center font-bold p-3.5 rounded-2xl w-full box-border text-sm animate-pulse"
+            style={{
+              backgroundColor: THEME.panelDark,
+              color: THEME.gold,
+              border: `3px solid ${THEME.ink}`,
+              boxShadow: `3px 3px 0px ${THEME.ink}`,
+            }}
+          >
             Getting things ready...
           </div>
         </div>
@@ -969,17 +1012,41 @@ export default function App() {
       <div className="min-h-screen w-full comic-bg text-white flex items-center justify-center p-4">
         {bannerStyleTag}
         <div
-          className="comic-panel p-8 sm:p-10 rounded-3xl flex flex-col gap-5 comic-glow-gold shadow-2xl box-border overflow-hidden"
+          className="comic-panel p-7 sm:p-9 rounded-3xl flex flex-col gap-5 comic-glow-gold shadow-2xl box-border overflow-hidden"
           style={{ width: '480px', maxWidth: '100%' }}
         >
           <div className="text-center">
-            <h1 className="text-5xl sm:text-6xl font-black tracking-tight text-emerald-400 mb-1 drop-shadow-[2px_2px_0px_#000]">JUDGY</h1>
-            <p className="text-zinc-300 font-bold text-xs sm:text-sm">The game where only you can be the judge! Designed to be used for educational purposes only.</p>
+            <h1
+              className="text-5xl sm:text-6xl font-black tracking-tight mb-1.5 drop-shadow-[2px_2px_0px_#000]"
+              style={{ color: THEME.gold }}
+            >
+              JUDGY
+            </h1>
+            <p className="text-zinc-300 font-bold text-xs sm:text-sm leading-relaxed">
+              The game where only you can be the judge! Designed to be used for educational purposes only.
+            </p>
 
             {totalPlayersCountAllTime !== null && (
-              <p className="mt-2 text-xs font-bold text-zinc-300">
-                {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
-              </p>
+              <div className="mt-3 flex justify-center">
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '4px 12px',
+                    borderRadius: '9999px',
+                    backgroundColor: THEME.panelDark,
+                    color: THEME.gold,
+                    border: `2px solid ${THEME.ink}`,
+                    boxShadow: `2px 2px 0px ${THEME.ink}`,
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    letterSpacing: '0.03em',
+                  }}
+                >
+                  ⚡ {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+                </span>
+              </div>
             )}
 
             <RulesModal
@@ -989,16 +1056,32 @@ export default function App() {
           </div>
 
           <div className="flex flex-col items-center gap-4 w-full min-w-0">
-            {/* Centered Name Input */}
-            <div className="w-2/3 min-w-[240px] flex flex-col items-center">
-              <label className="block text-xs font-black uppercase tracking-wider text-emerald-400 mb-1 w-full text-left">Your Name</label>
-              <input
+            {/* Student Name Input */}
+            <div className="w-full max-w-[330px] flex flex-col">
+              <label
+                htmlFor="judgy-player-name"
+                style={{
+                  display: 'block',
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.09em',
+                  color: THEME.gold,
+                  marginBottom: '6px',
+                  textAlign: 'left',
+                }}
+              >
+                Your Name
+              </label>
+              <ComicInput
+                id="judgy-player-name"
                 type="text"
                 placeholder="Steven J. Kuiya, Roxy Music, etc."
                 maxLength={12}
                 value={playerName}
                 onChange={(e) => setPlayerName(e.target.value)}
-                className="w-full max-w-full box-border bg-zinc-900 border-4 border-black rounded-xl px-3.5 py-2.5 text-white placeholder-zinc-500 focus:outline-none focus:border-gold-400 focus:ring-2 focus:ring-emerald-400/30 font-bold text-sm shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all"
+                accentColor={THEME.gold}
+                autoComplete="off"
               />
             </div>
 
@@ -1007,26 +1090,65 @@ export default function App() {
               <HostLobbyButton onClick={handleCreateRoom} />
             </div>
 
-            <div className="relative flex py-1 items-center w-full">
+            {/* Divider */}
+            <div className="relative flex py-1.5 items-center w-full">
               <div className="flex-grow border-t-4 border-zinc-800"></div>
-              <span className="flex-shrink mx-3 text-zinc-400 text-xs uppercase font-black tracking-wider">Or Join</span>
+              <span
+                style={{
+                  padding: '2px 10px',
+                  margin: '0 10px',
+                  borderRadius: '9999px',
+                  backgroundColor: THEME.panelDark,
+                  color: THEME.textMuted,
+                  border: `2px solid ${THEME.ink}`,
+                  fontSize: '10px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.12em',
+                }}
+              >
+                Or Join
+              </span>
               <div className="flex-grow border-t-4 border-zinc-800"></div>
             </div>
 
             {/* Room Code & Join Button */}
-            <div className="flex items-end w-full min-w-0">
+            <div className="flex flex-wrap items-end justify-center gap-3 w-full min-w-0">
               <div className="flex flex-col w-36 sm:w-40 shrink-0">
-                <label className="block text-xs font-black uppercase tracking-wider text-purple-400 mb-1 w-full text-left">Room Code</label>
-                <input
+                <label
+                  htmlFor="judgy-room-code"
+                  style={{
+                    display: 'block',
+                    fontSize: '11px',
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.09em',
+                    color: THEME.textMuted,
+                    marginBottom: '6px',
+                    textAlign: 'left',
+                  }}
+                >
+                  Room Code
+                </label>
+                <ComicInput
+                  id="judgy-room-code"
                   type="text"
                   placeholder="CODE"
                   maxLength={4}
                   value={roomCode}
                   onChange={(e) => setRoomCode(e.target.value)}
-                  className="w-full box-border bg-zinc-900 border-4 border-black rounded-xl px-3 py-2.5 text-white uppercase text-center tracking-widest font-black text-sm focus:outline-none focus:border-purple-400 focus:ring-2 focus:ring-purple-400/30 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] transition-all"
+                  accentColor={THEME.purple}
+                  autoComplete="off"
+                  style={{
+                    textTransform: 'uppercase',
+                    textAlign: 'center',
+                    letterSpacing: '0.24em',
+                    fontWeight: 900,
+                  }}
                 />
               </div>
-              <div className="flex shrink-0" style={{ marginLeft: '-60px' }}>
+
+              <div className="flex shrink-0">
                 <JoinRoomButton onClick={handleJoinRoom} disabled={joiningRoom} />
               </div>
             </div>
@@ -1052,62 +1174,116 @@ export default function App() {
         {bannerStyleTag}
         {renderDarkSoulsJudgeBanner()}
         <div
-          className="comic-panel p-6 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-6"
+          className="comic-panel p-6 sm:p-7 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-5"
           style={{ width: '480px', maxWidth: '100%' }}
         >
-          {/* Top Section: Room Code, Leave Room & Winning Score */}
-          <div className="flex justify-between items-start w-full gap-2">
+          {/* Top Section: Room Code, Controls & Winning Score */}
+          <div className="flex justify-between items-start w-full gap-3">
             <div>
-              <span className="text-xs text-emerald-400 uppercase tracking-widest font-black">Room Code</span>
-              <h2 className="text-4xl font-black tracking-widest text-white">{currentRoom}</h2>
-              <div className="flex items-center gap-2 flex-wrap mt-2">
-                <button
-                  type="button"
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  color: THEME.textMuted,
+                }}
+              >
+                Room Code
+              </span>
+              <h2
+                className="text-4xl font-black tracking-widest drop-shadow-[2px_2px_0px_#000] mt-0.5"
+                style={{ color: THEME.gold }}
+              >
+                {currentRoom}
+              </h2>
+              <div className="flex items-center gap-2 flex-wrap mt-2.5">
+                <ComicButton
                   onClick={handleLeaveRoom}
-                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
+                  bg="#be123c"
+                  hoverBg="#e11d48"
+                  color={THEME.textLight}
+                  size="sm"
                 >
                   Leave Room
-                </button>
-                <button
-                  type="button"
+                </ComicButton>
+                <ComicButton
                   onClick={handleToggleMute}
                   title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-                  className={`px-2.5 py-1.5 rounded-xl border-4 border-black text-xs font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all ${
-                    isMuted
-                      ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
-                      : 'bg-emerald-500 hover:bg-emerald-400 text-black'
-                  }`}
+                  bg={isMuted ? THEME.surfaceDark : THEME.purpleActive}
+                  hoverBg={isMuted ? '#27243d' : THEME.purple}
+                  color={isMuted ? THEME.textMuted : THEME.gold}
+                  size="sm"
                 >
                   {isMuted ? '🔇 Muted' : '🔊 Sound'}
-                </button>
+                </ComicButton>
               </div>
             </div>
-            <div className="text-right">
-              <span className="text-xs text-amber-400 uppercase tracking-widest font-black">Winning Score</span>
+
+            <div className="text-right shrink-0">
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  color: THEME.gold,
+                }}
+              >
+                Winning Score
+              </span>
               {isHost ? (
-                <div className="flex justify-end mt-1">
-                  <div className="inline-flex items-center gap-1.5 bg-zinc-900 border-4 border-black rounded-xl p-1 shadow-[3px_3px_0px_#000]">
-                    <button
-                      type="button"
+                <div className="flex justify-end mt-1.5">
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      backgroundColor: THEME.panelDark,
+                      border: `3px solid ${THEME.ink}`,
+                      borderRadius: '14px',
+                      padding: '4px 6px',
+                      boxShadow: `3px 3px 0px ${THEME.ink}`,
+                    }}
+                  >
+                    <ComicButton
                       onClick={() => handleUpdateWinningScore((roomData.winningScore || 5) - 1)}
-                      className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border-2 border-black font-black text-sm flex items-center justify-center cursor-pointer active:scale-95"
+                      bg={THEME.surfaceDark}
+                      hoverBg={THEME.purpleSoft}
+                      color={THEME.gold}
+                      size="icon"
+                      aria-label="Decrease winning score"
                     >
                       -
-                    </button>
-                    <span className="min-w-[2.2rem] text-center text-amber-400 font-black text-base">
+                    </ComicButton>
+                    <span
+                      style={{
+                        minWidth: '2.2rem',
+                        textAlign: 'center',
+                        color: THEME.gold,
+                        fontWeight: 900,
+                        fontSize: '16px',
+                      }}
+                    >
                       {roomData.winningScore || 5}
                     </span>
-                    <button
-                      type="button"
+                    <ComicButton
                       onClick={() => handleUpdateWinningScore((roomData.winningScore || 5) + 1)}
-                      className="w-7 h-7 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border-2 border-black font-black text-sm flex items-center justify-center cursor-pointer active:scale-95"
+                      bg={THEME.surfaceDark}
+                      hoverBg={THEME.purpleSoft}
+                      color={THEME.gold}
+                      size="icon"
+                      aria-label="Increase winning score"
                     >
                       +
-                    </button>
+                    </ComicButton>
                   </div>
                 </div>
               ) : (
-                <p className="text-2xl font-black text-amber-300 drop-shadow-[2px_2px_0px_#000]">
+                <p
+                  className="text-2xl font-black drop-shadow-[2px_2px_0px_#000] mt-1"
+                  style={{ color: THEME.gold }}
+                >
                   {roomData.winningScore || 5} pts
                 </p>
               )}
@@ -1115,37 +1291,64 @@ export default function App() {
           </div>
 
           {/* Divider Line */}
-          <div className="border-t-4 border-zinc-800 w-full"></div>
+          <div
+            className="w-full"
+            style={{
+              height: '3px',
+              backgroundColor: 'rgba(140, 82, 255, 0.35)',
+              borderRadius: '9999px',
+            }}
+          />
 
           {/* Live Drawing Hint Toggle */}
-          <div className="flex items-center justify-between w-full bg-zinc-900/90 px-4 py-2.5 rounded-2xl border-4 border-black shadow-[3px_3px_0px_#000]">
+          <div
+            className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-2xl box-border"
+            style={{
+              backgroundColor: THEME.panelDark,
+              border: `3px solid ${THEME.ink}`,
+              boxShadow: `3px 3px 0px ${THEME.ink}`,
+            }}
+          >
             <div>
-              <span className="text-xs font-black uppercase tracking-wider text-purple-300 block">
+              <span
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  color: THEME.gold,
+                  display: 'block',
+                }}
+              >
                 🎨 Judge Sketch Pad
               </span>
-              <span className="text-[11px] font-bold text-zinc-400">
+              <span style={{ fontSize: '11px', fontWeight: 700, color: '#d4d4d8' }}>
                 Judge draws live hints beside the prompt card
               </span>
             </div>
             {isHost ? (
-              <button
-                type="button"
+              <ComicButton
                 onClick={handleToggleDrawing}
-                className={`px-3 py-1 rounded-xl border-2 border-black text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-all ${
-                  drawingEnabled
-                    ? 'bg-purple-600 hover:bg-purple-500 text-white'
-                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400'
-                }`}
+                bg={drawingEnabled ? THEME.purpleActive : THEME.surfaceDark}
+                hoverBg={drawingEnabled ? THEME.purple : '#27243d'}
+                color={drawingEnabled ? THEME.gold : '#a1a1aa'}
+                size="sm"
               >
                 {drawingEnabled ? 'ON' : 'OFF'}
-              </button>
+              </ComicButton>
             ) : (
               <span
-                className={`px-3 py-1 rounded-xl border-2 border-black text-xs font-black uppercase tracking-wider ${
-                  drawingEnabled
-                    ? 'bg-purple-600/80 text-white'
-                    : 'bg-zinc-800 text-zinc-400'
-                }`}
+                style={{
+                  padding: '5px 12px',
+                  borderRadius: '11px',
+                  backgroundColor: drawingEnabled ? THEME.purpleTranslucent : THEME.surfaceDark,
+                  color: drawingEnabled ? THEME.gold : '#a1a1aa',
+                  border: `2px solid ${THEME.ink}`,
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  letterSpacing: '0.08em',
+                  textTransform: 'uppercase',
+                }}
               >
                 {drawingEnabled ? 'ON' : 'OFF'}
               </span>
@@ -1153,22 +1356,32 @@ export default function App() {
           </div>
 
           {/* Card Packs Selector */}
-          <div className="flex flex-col w-full">
-            <div className="flex justify-between items-center mb-2">
-              <h3 className="text-xs font-black text-zinc-300 uppercase tracking-wider">
+          <div className="flex flex-col w-full gap-2.5">
+            <div className="flex justify-between items-center">
+              <h3
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 900,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.09em',
+                  color: THEME.textMuted,
+                  margin: 0,
+                }}
+              >
                 Card Packs ({activePacks.length} Active)
               </h3>
               {isHost && availablePacks.length > 0 && (
-                <button
-                  type="button"
+                <ComicButton
                   onClick={() =>
                     update(ref(db, `rooms/${currentRoom}`), { selectedPacks: availablePacks })
                   }
-                  style={{ color: '#ffffff', fontFamily: 'inherit' }}
-                  className="text-xs font-black tracking-wide bg-transparent border-none p-0 cursor-pointer hover:opacity-80"
+                  bg={THEME.surfaceDark}
+                  hoverBg={THEME.purpleSoft}
+                  color={THEME.gold}
+                  size="xs"
                 >
                   Select All
-                </button>
+                </ComicButton>
               )}
             </div>
 
@@ -1184,14 +1397,33 @@ export default function App() {
                     type="button"
                     disabled={!isHost}
                     onClick={() => isHost && handleTogglePack(pack)}
-                    className={`px-3 py-1.5 rounded-xl border-2 border-black text-xs font-black transition-all flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-purple-600 text-white shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]'
-                        : 'bg-zinc-900 text-zinc-500 opacity-60'
-                    } ${isHost ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-default'}`}
+                    style={{
+                      appearance: 'none',
+                      WebkitAppearance: 'none',
+                      padding: '6px 12px',
+                      borderRadius: '12px',
+                      backgroundColor: isSelected ? THEME.purpleActive : THEME.panelDark,
+                      color: isSelected ? THEME.gold : '#8e8aa6',
+                      border: `2px solid ${THEME.ink}`,
+                      boxShadow: isSelected ? `2px 2px 0px ${THEME.ink}` : 'none',
+                      opacity: isSelected ? 1 : 0.72,
+                      fontSize: '12px',
+                      fontWeight: 900,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      cursor: isHost ? 'pointer' : 'default',
+                      transition: 'transform 120ms ease, background-color 120ms ease',
+                    }}
                   >
                     <span>{isSelected ? '✓' : '+'} {pack}</span>
-                    <span className="text-[10px] opacity-80 font-bold">
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        color: isSelected ? THEME.textLight : '#71717a',
+                        fontWeight: 700,
+                      }}
+                    >
                       ({gCount}G / {pCount}P)
                     </span>
                   </button>
@@ -1201,27 +1433,75 @@ export default function App() {
           </div>
 
           {/* Bottom Section: Players List & Start Button */}
-          <div className="flex flex-col items-center w-full">
-            <h3 className="text-xs font-black text-zinc-300 uppercase tracking-wider mb-3 w-full text-left">Players in Lobby:</h3>
-            <ul className="flex flex-col gap-2.5 mb-5 w-full items-center box-border">
+          <div className="flex flex-col items-center w-full gap-3">
+            <h3
+              style={{
+                fontSize: '11px',
+                fontWeight: 900,
+                textTransform: 'uppercase',
+                letterSpacing: '0.09em',
+                color: THEME.textMuted,
+                margin: 0,
+                width: '100%',
+                textAlign: 'left',
+              }}
+            >
+              Players in Lobby ({lobbyPlayers.length})
+            </h3>
+            <ul className="flex flex-col gap-2 w-full box-border p-0 m-0 list-none">
               {lobbyPlayers.map((p, idx) => (
-                <li key={idx} className="bg-zinc-900 px-4 py-3 rounded-2xl border-4 border-black flex items-center justify-between shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] w-full max-w-4/5 mx-auto box-border">
-                  <span className="font-bold text-white text-sm truncate pr-2">{p.name} {p.isHost && '👑'}</span>
+                <li
+                  key={idx}
+                  className="px-4 py-2.5 rounded-2xl flex items-center justify-between w-full box-border"
+                  style={{
+                    backgroundColor: THEME.panelDark,
+                    border: `3px solid ${THEME.ink}`,
+                    boxShadow: `3px 3px 0px ${THEME.ink}`,
+                  }}
+                >
+                  <span className="font-bold text-white text-sm truncate pr-2">
+                    {p.name} {p.isHost && '👑'}
+                  </span>
+                  {p.isHost && (
+                    <span
+                      style={{
+                        padding: '3px 9px',
+                        borderRadius: '9999px',
+                        backgroundColor: THEME.goldSoft,
+                        color: THEME.gold,
+                        border: `1.5px solid ${THEME.ink}`,
+                        fontSize: '10px',
+                        fontWeight: 900,
+                        letterSpacing: '0.08em',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      HOST
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
 
             {isHost ? (
-              <div className="flex flex-col items-center w-full pt-2 gap-2">
+              <div className="flex flex-col items-center w-full pt-1 gap-2">
                 <StartGameButton onClick={handleStartGame} disabled={!canStartGame} />
                 {!canStartGame && (
-                  <p className="text-xs font-bold text-amber-300">
+                  <p style={{ fontSize: '12px', fontWeight: 800, color: THEME.gold, margin: 0 }}>
                     Need at least 3 players to start the game!
                   </p>
                 )}
               </div>
             ) : (
-              <div className="text-center text-amber-300 font-bold bg-amber-950/80 border-4 border-gold-600 p-3.5 rounded-2xl shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] w-full box-border text-sm">
+              <div
+                className="text-center font-bold p-3.5 rounded-2xl w-full box-border text-sm"
+                style={{
+                  backgroundColor: THEME.panelDark,
+                  color: THEME.gold,
+                  border: `3px solid ${THEME.ink}`,
+                  boxShadow: `3px 3px 0px ${THEME.ink}`,
+                }}
+              >
                 Waiting for the Host to start the game...
               </div>
             )}
@@ -1241,18 +1521,46 @@ export default function App() {
           className="comic-panel p-8 rounded-3xl flex flex-col items-center box-border mx-auto comic-glow-gold"
           style={{ width: '480px', maxWidth: '100%' }}
         >
-          <h1 className="text-3xl sm:text-4xl font-black text-amber-400 mb-3 drop-shadow-[2px_2px_0px_#000]">WE HAVE A WINNER!</h1>
-          <p className="text-xl sm:text-2xl font-black text-white mb-5">{roomData.winner} reached the target of {goalScore} points!</p>
+          <h1
+            className="text-3xl sm:text-4xl font-black mb-3 drop-shadow-[2px_2px_0px_#000]"
+            style={{ color: THEME.gold }}
+          >
+            WE HAVE A WINNER!
+          </h1>
+          <p className="text-xl sm:text-2xl font-black text-white mb-5">
+            {roomData.winner} reached the target of {goalScore} points!
+          </p>
 
-          <div className="mb-6 bg-zinc-950 p-4 rounded-2xl border-4 border-black w-full">
-            <h3 className="text-xs font-black uppercase tracking-wider text-zinc-400 mb-2.5 text-left">Final Standings</h3>
+          <div
+            className="mb-6 p-4 rounded-2xl w-full box-border"
+            style={{
+              backgroundColor: THEME.panelDark,
+              border: `3px solid ${THEME.ink}`,
+              boxShadow: `3px 3px 0px ${THEME.ink}`,
+            }}
+          >
+            <h3
+              className="text-xs font-black uppercase tracking-wider mb-2.5 text-left"
+              style={{ color: THEME.textMuted }}
+            >
+              Final Standings
+            </h3>
             <div className="flex flex-col gap-2">
               {Object.values(roomData.players || {})
                 .sort((a, b) => (b.score || 0) - (a.score || 0))
                 .map((p, idx) => (
-                  <div key={idx} className="flex justify-between items-center px-3.5 py-2 bg-zinc-900 rounded-xl border-2 border-black">
+                  <div
+                    key={idx}
+                    className="flex justify-between items-center px-3.5 py-2 rounded-xl"
+                    style={{
+                      backgroundColor: THEME.surfaceDark,
+                      border: `2px solid ${THEME.ink}`,
+                    }}
+                  >
                     <span className="font-bold text-white text-sm">{p.name}</span>
-                    <span className="text-emerald-400 font-black text-sm">{p.score || 0} pts</span>
+                    <span className="font-black text-sm" style={{ color: THEME.gold }}>
+                      {p.score || 0} pts
+                    </span>
                   </div>
                 ))}
             </div>
@@ -1323,44 +1631,89 @@ export default function App() {
       {renderDarkSoulsJudgeBanner()}
 
       {/* Header & Scoreboard */}
-      <div className={`w-full max-w-5xl flex justify-between items-center gap-4 mb-8 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
-          <button
-            type="button"
+      <div
+        className={`w-full max-w-5xl flex flex-wrap justify-between items-center gap-4 mb-8 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}
+      >
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span
+            style={{
+              padding: '4px 10px',
+              borderRadius: '10px',
+              backgroundColor: THEME.panelDark,
+              color: THEME.gold,
+              border: `2px solid ${THEME.ink}`,
+              fontSize: '11px',
+              fontWeight: 900,
+              letterSpacing: '0.06em',
+            }}
+          >
+            ROOM: {currentRoom} · GOAL: {roomData.winningScore || 5}
+          </span>
+          <ComicButton
             onClick={handleLeaveRoom}
-            className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border-4 border-black text-[11px] font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all"
+            bg="#be123c"
+            hoverBg="#e11d48"
+            color={THEME.textLight}
+            size="xs"
           >
             Leave
-          </button>
-          <button
-            type="button"
+          </ComicButton>
+          <ComicButton
             onClick={handleToggleMute}
             title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            className={`px-2.5 py-1 rounded-xl border-4 border-black text-[11px] font-black uppercase tracking-wider shadow-[3px_3px_0px_#000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-[1px_1px_0px_#000] cursor-pointer transition-all ${
-              isMuted
-                ? 'bg-zinc-800 hover:bg-zinc-700 text-zinc-300'
-                : 'bg-emerald-500 hover:bg-emerald-400 text-black'
-            }`}
+            bg={isMuted ? THEME.surfaceDark : THEME.purpleActive}
+            hoverBg={isMuted ? '#27243d' : THEME.purple}
+            color={isMuted ? THEME.textMuted : THEME.gold}
+            size="xs"
           >
             {isMuted ? '🔇' : '🔊'}
-          </button>
+          </ComicButton>
         </div>
-        <div className="flex items-center flex-wrap justify-center">
+
+        <div className="flex items-center flex-wrap justify-center gap-2">
           {Object.values(playersMap).map((p, idx) => {
             const isJudgeChip = roomData.judge && playersMap[roomData.judge]?.name === p.name;
             return (
               <span
                 key={idx}
-                style={{ display: 'inline-block', marginRight: '10px' }}
-                className={`text-xs font-bold ${isJudgeChip ? 'text-purple-300' : 'text-zinc-200'}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '4px 10px',
+                  borderRadius: '10px',
+                  backgroundColor: isJudgeChip ? THEME.purpleSoft : THEME.panelDark,
+                  color: isJudgeChip ? THEME.textMuted : THEME.textLight,
+                  border: `2px solid ${THEME.ink}`,
+                  fontSize: '12px',
+                  fontWeight: 800,
+                }}
               >
-                {p.name}: <strong className="text-emerald-400">{p.score || 0} pts</strong> {isJudgeChip && '👑'} {p.queuedNextRound && <span className="text-amber-300">(next round)</span>}
+                <span>{p.name}</span>
+                <strong style={{ color: THEME.gold, fontWeight: 900 }}>{p.score || 0} pts</strong>
+                {isJudgeChip && <span>👑</span>}
+                {p.queuedNextRound && (
+                  <span style={{ color: THEME.gold, fontSize: '10px' }}>(next)</span>
+                )}
               </span>
             );
           })}
         </div>
-        <span className="text-zinc-300 text-xs font-black tracking-wider">JUDGE: <strong className="text-purple-400">{playersMap[roomData.judge]?.name}</strong></span>
+
+        <span
+          style={{
+            padding: '4px 10px',
+            borderRadius: '10px',
+            backgroundColor: THEME.panelDark,
+            color: THEME.textMuted,
+            border: `2px solid ${THEME.ink}`,
+            fontSize: '11px',
+            fontWeight: 900,
+            letterSpacing: '0.06em',
+          }}
+        >
+          JUDGE: <strong style={{ color: THEME.gold }}>{playersMap[roomData.judge]?.name}</strong>
+        </span>
       </div>
 
       {/* Prompt Card (+ Card-Matched Sketch Pad To The Right During Active Round) */}
@@ -1413,10 +1766,16 @@ export default function App() {
             className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
           >
-            <p className="text-[11px] font-black uppercase tracking-widest text-amber-400 mb-1">
+            <p
+              className="text-[11px] font-black uppercase tracking-widest mb-1"
+              style={{ color: THEME.gold }}
+            >
               ROUND WINNER
             </p>
-            <h3 className="text-2xl sm:text-3xl font-black text-emerald-400 drop-shadow-[2px_2px_0px_#000]">
+            <h3
+              className="text-2xl sm:text-3xl font-black drop-shadow-[2px_2px_0px_#000]"
+              style={{ color: THEME.gold }}
+            >
               {roomData.roundWinner.playerName}
             </h3>
             <p className="text-zinc-300 text-xs font-bold mt-1">
@@ -1436,9 +1795,17 @@ export default function App() {
                   }`}
                 >
                   <span
-                    className={`text-xs font-black uppercase tracking-wider drop-shadow-[1px_1px_0px_#000] ${
-                      isRoundWinner ? 'text-amber-300' : 'text-zinc-200'
-                    }`}
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: '9999px',
+                      backgroundColor: THEME.panelDark,
+                      color: isRoundWinner ? THEME.gold : THEME.textMuted,
+                      border: `2px solid ${THEME.ink}`,
+                      fontSize: '11px',
+                      fontWeight: 900,
+                      letterSpacing: '0.06em',
+                      textTransform: 'uppercase',
+                    }}
                   >
                     {isRoundWinner ? `🏆 ${ownerName}` : ownerName}
                   </span>
@@ -1446,11 +1813,12 @@ export default function App() {
                     {sub.cards?.map((cardObj, i) => (
                       <div
                         key={i}
-                        className={`transition-all duration-150 ${
+                        className="transition-all duration-150"
+                        style={
                           isRoundWinner
-                            ? 'filter drop-shadow-[0_0_16px_rgba(251,191,36,0.9)]'
-                            : ''
-                        }`}
+                            ? { filter: `drop-shadow(0 0 16px ${THEME.goldGlow})` }
+                            : undefined
+                        }
                       >
                         <PurpleCard
                           text={cardObj.text}
@@ -1474,7 +1842,7 @@ export default function App() {
               />
             </div>
           ) : (
-            <p className="mt-6 text-xs font-bold text-amber-300">
+            <p className="mt-6 text-xs font-bold" style={{ color: THEME.gold }}>
               Waiting for {playersMap[roomData.judge]?.name} to start the next round...
             </p>
           )}
@@ -1486,16 +1854,27 @@ export default function App() {
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
           >
-            <h3 className="text-lg font-black text-emerald-300 mb-1.5">YOU&apos;RE IN!</h3>
-            <p className="text-zinc-200 text-xs font-bold">Your cards are ready—you&apos;ll jump in on the next round.</p>
+            <h3 className="text-lg font-black mb-1.5" style={{ color: THEME.gold }}>
+              YOU&apos;RE IN!
+            </h3>
+            <p className="text-zinc-200 text-xs font-bold">
+              Your cards are ready—you&apos;ll jump in on the next round.
+            </p>
           </div>
         </div>
       ) : roomData.status === 'judging' ? (
         /* JUDGING PHASE / SUBMISSIONS REVEAL */
         isCurrentJudge ? (
           <div className="w-full max-w-5xl flex flex-col items-center mb-8">
-            <h3 className="text-xl font-black text-purple-300 mb-2 drop-shadow tracking-wide">SELECT THE WINNER!</h3>
-            <p className="text-zinc-300 text-xs font-bold mb-5">All submissions are in. Tap a selection to pick it, then hit submit:</p>
+            <h3
+              className="text-xl font-black mb-2 drop-shadow tracking-wide"
+              style={{ color: THEME.gold }}
+            >
+              SELECT THE WINNER!
+            </h3>
+            <p className="text-zinc-300 text-xs font-bold mb-5">
+              All submissions are in. Tap a selection to pick it, then hit submit:
+            </p>
             <div className="flex flex-wrap gap-6 justify-center">
               {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
                 const isWinnerSelected = selectedWinnerKey === playerKey;
@@ -1511,11 +1890,12 @@ export default function App() {
                       {sub.cards?.map((cardObj, i) => (
                         <div
                           key={i}
-                          className={`transition-all duration-150 ${
+                          className="transition-all duration-150"
+                          style={
                             isWinnerSelected
-                              ? 'filter drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]'
-                              : ''
-                          }`}
+                              ? { filter: `drop-shadow(0 0 16px ${THEME.goldGlow})` }
+                              : undefined
+                          }
                         >
                           <PurpleCard
                             text={cardObj.text}
@@ -1547,7 +1927,9 @@ export default function App() {
               className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-purple box-border mx-auto"
               style={{ width: '480px', maxWidth: '100%' }}
             >
-              <h3 className="text-xl font-black text-purple-300 mb-1.5">JUDGING IN PROGRESS!</h3>
+              <h3 className="text-xl font-black mb-1.5" style={{ color: THEME.gold }}>
+                JUDGING IN PROGRESS!
+              </h3>
               <p className="text-zinc-200 text-xs font-bold">
                 {selectedWinnerKey
                   ? `${playersMap[roomData.judge]?.name} is eyeing a card...`
@@ -1566,7 +1948,19 @@ export default function App() {
                     }`}
                   >
                     {isJudgeEyeing && (
-                      <span className="text-xs font-black uppercase tracking-wider text-amber-300 drop-shadow-[1px_1px_0px_#000]">
+                      <span
+                        style={{
+                          padding: '3px 10px',
+                          borderRadius: '9999px',
+                          backgroundColor: THEME.panelDark,
+                          color: THEME.gold,
+                          border: `2px solid ${THEME.ink}`,
+                          fontSize: '11px',
+                          fontWeight: 900,
+                          letterSpacing: '0.06em',
+                          textTransform: 'uppercase',
+                        }}
+                      >
                         Hm... maybe this one?
                       </span>
                     )}
@@ -1574,11 +1968,12 @@ export default function App() {
                       {sub.cards?.map((cardObj, i) => (
                         <div
                           key={i}
-                          className={`transition-all duration-150 ${
+                          className="transition-all duration-150"
+                          style={
                             isJudgeEyeing
-                              ? 'filter drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]'
-                              : ''
-                          }`}
+                              ? { filter: `drop-shadow(0 0 16px ${THEME.goldGlow})` }
+                              : undefined
+                          }
                         >
                           <PurpleCard
                             text={cardObj.text}
@@ -1602,15 +1997,21 @@ export default function App() {
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-purple box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
           >
-            <h3 className="text-lg font-black text-purple-300 mb-1.5">YOU ARE THE JUDGE!</h3>
+            <h3 className="text-lg font-black mb-1.5" style={{ color: THEME.gold }}>
+              YOU ARE THE JUDGE!
+            </h3>
             <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
-            <p className="text-zinc-200 text-xs font-bold mb-2.5">他のプレイヤーがこのカードの意味を理解できない場合は、右上にあるSKETCHPADを使ってください！できるだけ、日本語は使わないでください！</p>
-            <p className="text-xs font-black text-amber-400">
+            <p className="text-zinc-200 text-xs font-bold mb-2.5">
+              他のプレイヤーがこのカードの意味を理解できない場合は、右上にあるSKETCHPADを使ってください！できるだけ、日本語は使わないでください！
+            </p>
+            <p className="text-xs font-black" style={{ color: THEME.gold }}>
               Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
             </p>
           </div>
 
-          <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">SUBMITTED CARDS (WAITING TO REVEAL)</h4>
+          <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">
+            SUBMITTED CARDS (WAITING TO REVEAL)
+          </h4>
           <div className="flex flex-wrap justify-center gap-5">
             {Array.from({ length: submissionsCount }).map((_, idx) => (
               <CardBack key={idx} />
@@ -1627,9 +2028,11 @@ export default function App() {
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
           >
-            <h3 className="text-lg font-black text-emerald-300 mb-1.5">COMBO SUBMITTED!</h3>
+            <h3 className="text-lg font-black mb-1.5" style={{ color: THEME.gold }}>
+              COMBO SUBMITTED!
+            </h3>
             <p className="text-zinc-200 text-xs font-bold">Waiting for other players and the judge...</p>
-            <p className="text-xs text-emerald-400 font-black mt-1.5">
+            <p className="text-xs font-black mt-1.5" style={{ color: THEME.gold }}>
               Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
             </p>
           </div>
@@ -1677,6 +2080,117 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+// --- UNIFIED COMIC UI CONTROLS ---
+function ComicInput({
+  accentColor = THEME.gold,
+  style = {},
+  ...props
+}) {
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <input
+      {...props}
+      onFocus={(e) => {
+        setFocused(true);
+        props.onFocus?.(e);
+      }}
+      onBlur={(e) => {
+        setFocused(false);
+        props.onBlur?.(e);
+      }}
+      style={{
+        width: '100%',
+        maxWidth: '100%',
+        boxSizing: 'border-box',
+        appearance: 'none',
+        WebkitAppearance: 'none',
+        backgroundColor: THEME.panelDark,
+        color: THEME.textLight,
+        border: `3px solid ${THEME.ink}`,
+        borderRadius: '14px',
+        padding: '10px 14px',
+        fontSize: '14px',
+        fontWeight: 700,
+        lineHeight: 1.25,
+        outline: 'none',
+        boxShadow: focused
+          ? `0 0 0 3px ${accentColor}, 3px 3px 0px ${THEME.ink}`
+          : `3px 3px 0px ${THEME.ink}`,
+        transition: 'box-shadow 120ms ease, transform 120ms ease',
+        ...style,
+      }}
+    />
+  );
+}
+
+function ComicButton({
+  children,
+  onClick,
+  disabled = false,
+  bg = THEME.surfaceDark,
+  hoverBg = THEME.purpleSoft,
+  color = THEME.textLight,
+  size = 'sm',
+  title,
+  'aria-label': ariaLabel,
+}) {
+  const [hovered, setHovered] = useState(false);
+  const [pressed, setPressed] = useState(false);
+
+  const sizeMap = {
+    xs: { padding: '5px 10px', fontSize: '11px', borderRadius: '10px', shadow: `2px 2px 0px ${THEME.ink}` },
+    sm: { padding: '6px 12px', fontSize: '12px', borderRadius: '12px', shadow: `3px 3px 0px ${THEME.ink}` },
+    icon: { width: '30px', height: '30px', padding: 0, fontSize: '14px', borderRadius: '9px', shadow: `2px 2px 0px ${THEME.ink}` },
+  };
+
+  const s = sizeMap[size] || sizeMap.sm;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      title={title}
+      aria-label={ariaLabel}
+      onMouseEnter={() => !disabled && setHovered(true)}
+      onMouseLeave={() => {
+        setHovered(false);
+        setPressed(false);
+      }}
+      onMouseDown={() => !disabled && setPressed(true)}
+      onMouseUp={() => setPressed(false)}
+      style={{
+        appearance: 'none',
+        WebkitAppearance: 'none',
+        boxSizing: 'border-box',
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        width: s.width,
+        height: s.height,
+        padding: s.padding,
+        borderRadius: s.borderRadius,
+        backgroundColor: hovered ? hoverBg : bg,
+        color,
+        border: `2px solid ${THEME.ink}`,
+        boxShadow: pressed ? `1px 1px 0px ${THEME.ink}` : s.shadow,
+        transform: pressed ? 'translate(1px, 1px)' : 'translate(0, 0)',
+        fontSize: s.fontSize,
+        fontWeight: 900,
+        letterSpacing: '0.07em',
+        textTransform: 'uppercase',
+        lineHeight: 1,
+        opacity: disabled ? 0.45 : 1,
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        transition: 'background-color 110ms ease, transform 90ms ease, box-shadow 90ms ease',
+      }}
+    >
+      {children}
+    </button>
   );
 }
 
