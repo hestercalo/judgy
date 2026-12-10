@@ -6,6 +6,7 @@ import { ref, set, get, child, update, onValue, runTransaction, onDisconnect, re
 
 const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
+const CARD_CACHE_KEY = `judgy_card_cache_${SHEET_ID}`;
 
 export default function App() {
   const [greenCards, setGreenCards] = useState([]);
@@ -25,13 +26,13 @@ export default function App() {
   const [playerHand, setPlayerHand] = useState([]);
   const [selectedCards, setSelectedCards] = useState([]);
   const [submittingWinner, setSubmittingWinner] = useState(false);
+  const [activeJudgeBanner, setActiveJudgeBanner] = useState(null);
 
   const myPlayerKeyRef = useRef(null);
-  const roomRefLatestRef = useRef(null);
-
-  useEffect(() => {
-    roomRefLatestRef.current = roomData;
-  }, [roomData]);
+  const discPlayerRef = useRef(null);
+  const discSubRef = useRef(null);
+  const lastSeenBannerIdRef = useRef(null);
+  const bannerTimerRef = useRef(null);
 
   useEffect(() => {
     async function loadCards() {
@@ -65,16 +66,52 @@ export default function App() {
           ...cleanPurple.map(c => c.pack)
         ].filter(Boolean));
 
-        setAvailablePacks(Array.from(packSet));
+        const packsList = Array.from(packSet);
+        setAvailablePacks(packsList);
         setGreenCards(cleanGreen);
         setPurpleCards(cleanPurple);
+
+        try {
+          localStorage.setItem(
+            CARD_CACHE_KEY,
+            JSON.stringify({
+              greenCards: cleanGreen,
+              purpleCards: cleanPurple,
+              availablePacks: packsList
+            })
+          );
+        } catch (storageErr) {
+          console.warn("Could not cache cards to localStorage:", storageErr);
+        }
+
         setLoading(false);
       } catch (error) {
-        console.error("Failed to fetch cards:", error);
+        console.error("Failed to fetch cards, trying cache:", error);
+        try {
+          const cachedRaw = localStorage.getItem(CARD_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (Array.isArray(cached.greenCards) && Array.isArray(cached.purpleCards)) {
+              setGreenCards(cached.greenCards);
+              setPurpleCards(cached.purpleCards);
+              setAvailablePacks(Array.isArray(cached.availablePacks) ? cached.availablePacks : []);
+            }
+          }
+        } catch (cacheErr) {
+          console.error("Failed to read cached cards:", cacheErr);
+        }
         setLoading(false);
       }
     }
     loadCards();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (bannerTimerRef.current) {
+        clearTimeout(bannerTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -94,12 +131,17 @@ export default function App() {
 
     const discPlayer = onDisconnect(playerSlotRef);
     const discSub = onDisconnect(submissionSlotRef);
+    discPlayerRef.current = discPlayer;
+    discSubRef.current = discSub;
+
     discPlayer.remove().catch(() => {});
     discSub.remove().catch(() => {});
 
     return () => {
       discPlayer.cancel().catch(() => {});
       discSub.cancel().catch(() => {});
+      if (discPlayerRef.current === discPlayer) discPlayerRef.current = null;
+      if (discSubRef.current === discSub) discSubRef.current = null;
     };
   }, [currentRoom, roomData?.players]);
 
@@ -119,6 +161,21 @@ export default function App() {
       }
 
       const playersObj = data.players || {};
+
+      // Trigger Dark Souls-style NEW JUDGE banner whenever a new turn/judge announcement arrives
+      const banner = data.judgeBanner;
+      if (banner && banner.id && banner.id !== lastSeenBannerIdRef.current) {
+        lastSeenBannerIdRef.current = banner.id;
+        const resolvedJudgeName = banner.judgeName || playersObj[data.judge]?.name || 'Player';
+        setActiveJudgeBanner({ id: banner.id, judgeName: resolvedJudgeName });
+        if (bannerTimerRef.current) {
+          clearTimeout(bannerTimerRef.current);
+        }
+        bannerTimerRef.current = setTimeout(() => {
+          setActiveJudgeBanner(null);
+        }, 3200);
+      }
+
       const myEntry =
         (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]) ||
         Object.values(playersObj).find(p => p.name === playerName);
@@ -148,7 +205,14 @@ export default function App() {
         if (!data.judge || !playersObj[data.judge]) {
           const eligibleJudges = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
           const nextJudge = (eligibleJudges.length > 0 ? eligibleJudges : playerKeys)[0];
-          const updates = { judge: nextJudge };
+          const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
+          const updates = {
+            judge: nextJudge,
+            judgeBanner: {
+              id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              judgeName: nextJudgeName
+            }
+          };
 
           // If the new judge had already submitted as a player, remove their submission
           if (submissionsObj[nextJudge]) {
@@ -176,6 +240,38 @@ export default function App() {
 
     return () => unsubscribe();
   }, [currentRoom, playerName]);
+
+  const handleLeaveRoom = async () => {
+    const roomToLeave = currentRoom;
+    const pKey = myPlayerKeyRef.current;
+
+    if (discPlayerRef.current) {
+      discPlayerRef.current.cancel().catch(() => {});
+      discPlayerRef.current = null;
+    }
+    if (discSubRef.current) {
+      discSubRef.current.cancel().catch(() => {});
+      discSubRef.current = null;
+    }
+
+    myPlayerKeyRef.current = null;
+    lastSeenBannerIdRef.current = null;
+    setActiveJudgeBanner(null);
+    setCurrentRoom(null);
+    setRoomData(null);
+    setPlayerHand([]);
+    setSelectedCards([]);
+    setSubmittingWinner(false);
+
+    if (roomToLeave && pKey) {
+      try {
+        await remove(ref(db, `rooms/${roomToLeave}/submissions/${pKey}`));
+        await remove(ref(db, `rooms/${roomToLeave}/players/${pKey}`));
+      } catch (err) {
+        console.error("Error leaving room:", err);
+      }
+    }
+  };
 
   const generateRoomCode = () => {
     const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -292,6 +388,7 @@ export default function App() {
         greenDiscard: [],
         judgePick: null,
         roundWinner: null,
+        judgeBanner: null,
         scores: {
           [getScoreKey(cleanName)]: 0
         },
@@ -312,95 +409,94 @@ export default function App() {
   };
 
   const handleJoinRoom = async () => {
-    if (joiningRoom) return;
+  if (joiningRoom) return;
 
-    const cleanName = playerName.trim().slice(0, 12);
-    if (!cleanName || !roomCode.trim()) {
-      alert("Please enter your name and a room code!");
-      return;
-    }
+  const cleanName = playerName.trim().slice(0, 12);
+  if (!cleanName || !roomCode.trim()) {
+    alert("Please enter your name and a room code!");
+    return;
+  }
 
-    const formattedCode = roomCode.toUpperCase().trim();
-    const dbRef = ref(db);
-    setJoiningRoom(true);
+  const formattedCode = roomCode.toUpperCase().trim();
+  const dbRef = ref(db);
+  setJoiningRoom(true);
 
-    try {
-      const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
-      if (snapshot.exists()) {
-        const roomVal = snapshot.val();
-        const existingEntries = Object.entries(roomVal.players || {});
-        const matchingEntry = existingEntries.find(
-          ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
-        );
+  try {
+    const snapshot = await get(child(dbRef, `rooms/${formattedCode}`));
+    if (snapshot.exists()) {
+      const roomVal = snapshot.val();
+      const existingEntries = Object.entries(roomVal.players || {});
+      const matchingEntry = existingEntries.find(
+        ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
+      );
 
-        const isRejoining = Boolean(matchingEntry);
-        const playerKey = isRejoining ? matchingEntry[0] : `p_${Date.now()}`;
-        const existingPlayer = isRejoining ? matchingEntry[1] : null;
-        const midGame = roomVal.status !== 'lobby';
-        const nameKey = getScoreKey(cleanName);
-        const savedScore = Number(roomVal.scores?.[nameKey] ?? existingPlayer?.score ?? 0) || 0;
-        const savedHand = roomVal.hands?.[nameKey];
-        const hasSavedProgress = roomVal.scores?.[nameKey] !== undefined || (Array.isArray(savedHand) && savedHand.length > 0);
-
-        let starterHand = null;
-        if (midGame) {
-          if (Array.isArray(savedHand) && savedHand.length > 0) {
-            starterHand = savedHand;
-          } else if (Array.isArray(existingPlayer?.hand) && existingPlayer.hand.length > 0) {
-            starterHand = existingPlayer.hand;
-          } else if (Array.isArray(existingPlayer?.initialHand) && existingPlayer.initialHand.length > 0) {
-            starterHand = existingPlayer.initialHand;
-          } else {
-            let drawn = await drawFromSharedDeck(formattedCode, HAND_SIZE);
-            if (drawn.length < HAND_SIZE) {
-              const roomPacks = Array.isArray(roomVal.selectedPacks) && roomVal.selectedPacks.length > 0
-                ? roomVal.selectedPacks
-                : availablePacks;
-              const fallbackPool = shuffleArray(purpleCards.filter(c => roomPacks.includes(c.pack)));
-              drawn = [...drawn, ...fallbackPool.slice(0, HAND_SIZE - drawn.length)];
-            }
-            starterHand = drawn;
-          }
-        }
-
-        await update(ref(db, `rooms/${formattedCode}/scores`), {
-          [nameKey]: savedScore
-        });
-
-        if (midGame && starterHand) {
-          await update(ref(db, `rooms/${formattedCode}/hands`), {
-            [nameKey]: starterHand
-          });
-        }
-
-        await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
-          name: existingPlayer?.name || cleanName,
-          score: savedScore,
-          isHost: Boolean(existingPlayer?.isHost),
-          queuedNextRound: midGame
-            ? (isRejoining ? Boolean(existingPlayer?.queuedNextRound) : !hasSavedProgress)
-            : false,
-          hand: starterHand,
-          initialHand: starterHand
-        });
-
-        myPlayerKeyRef.current = playerKey;
-        setPlayerName(existingPlayer?.name || cleanName);
-        setCurrentRoom(formattedCode);
-        setPlayerHand(starterHand || []);
+      // Block if someone with that name is already active in the room
+      if (matchingEntry) {
+        alert("That name is already taken in this room! Pick another name.");
         setJoiningRoom(false);
-        if (!isRejoining && !hasSavedProgress) {
-          incrementTotalPlayers();
-        }
-      } else {
-        alert("Room not found! Check your code.");
-        setJoiningRoom(false);
+        return;
       }
-    } catch (err) {
-      console.error("Error joining room:", err);
+
+      const playerKey = `p_${Date.now()}`;
+      const midGame = roomVal.status !== 'lobby';
+      const nameKey = getScoreKey(cleanName);
+      const savedScore = Number(roomVal.scores?.[nameKey] ?? 0) || 0;
+      const savedHand = roomVal.hands?.[nameKey];
+      const hasSavedProgress = roomVal.scores?.[nameKey] !== undefined || (Array.isArray(savedHand) && savedHand.length > 0);
+
+      let starterHand = null;
+      if (midGame) {
+        if (Array.isArray(savedHand) && savedHand.length > 0) {
+          starterHand = savedHand;
+        } else {
+          let drawn = await drawFromSharedDeck(formattedCode, HAND_SIZE);
+          if (drawn.length < HAND_SIZE) {
+            const roomPacks = Array.isArray(roomVal.selectedPacks) && roomVal.selectedPacks.length > 0
+              ? roomVal.selectedPacks
+              : availablePacks;
+            const fallbackPool = shuffleArray(purpleCards.filter(c => roomPacks.includes(c.pack)));
+            drawn = [...drawn, ...fallbackPool.slice(0, HAND_SIZE - drawn.length)];
+          }
+          starterHand = drawn;
+        }
+      }
+
+      await update(ref(db, `rooms/${formattedCode}/scores`), {
+        [nameKey]: savedScore
+      });
+
+      if (midGame && starterHand) {
+        await update(ref(db, `rooms/${formattedCode}/hands`), {
+          [nameKey]: starterHand
+        });
+      }
+
+      await set(ref(db, `rooms/${formattedCode}/players/${playerKey}`), {
+        name: cleanName,
+        score: savedScore,
+        isHost: false,
+        queuedNextRound: midGame ? !hasSavedProgress : false,
+        hand: starterHand,
+        initialHand: starterHand
+      });
+
+      myPlayerKeyRef.current = playerKey;
+      setPlayerName(cleanName);
+      setCurrentRoom(formattedCode);
+      setPlayerHand(starterHand || []);
+      setJoiningRoom(false);
+      if (!hasSavedProgress) {
+        incrementTotalPlayers();
+      }
+    } else {
+      alert("Room not found! Check your code.");
       setJoiningRoom(false);
     }
-  };
+  } catch (err) {
+    console.error("Error joining room:", err);
+    setJoiningRoom(false);
+  }
+};
 
   const handleTogglePack = async (packName) => {
     if (!currentRoom || !roomData) return;
@@ -475,6 +571,7 @@ export default function App() {
     });
 
     const randomJudge = playerKeys[Math.floor(Math.random() * playerKeys.length)];
+    const judgeName = updatedPlayers[randomJudge]?.name || 'Player';
 
     await update(ref(db, `rooms/${currentRoom}`), {
       status: 'playing',
@@ -490,7 +587,11 @@ export default function App() {
       submissions: null,
       judgePick: null,
       roundWinner: null,
-      winner: null
+      winner: null,
+      judgeBanner: {
+        id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        judgeName
+      }
     });
   };
 
@@ -692,6 +793,7 @@ export default function App() {
 
     const currentJudgeIndex = playerKeys.indexOf(roomData.judge);
     const nextJudge = playerKeys[(currentJudgeIndex + 1) % playerKeys.length];
+    const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
 
     await update(ref(db, `rooms/${currentRoom}`), {
       status: 'playing',
@@ -699,13 +801,67 @@ export default function App() {
       judge: nextJudge,
       submissions: null,
       judgePick: null,
-      roundWinner: null
+      roundWinner: null,
+      judgeBanner: {
+        id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        judgeName: nextJudgeName
+      }
     });
   };
+
+  const renderDarkSoulsJudgeBanner = () => {
+    if (!activeJudgeBanner) return null;
+    return (
+      <div
+        key={activeJudgeBanner.id}
+        className="fixed inset-x-0 top-1/2 -translate-y-1/2 z-50 pointer-events-none flex items-center justify-center"
+        style={{ animation: 'dsJudgeFade 3.2s ease-in-out forwards' }}
+      >
+        <div
+         className="w-screen py-6 px-4 text-center border-y-4 border-amber-400 backdrop-blur-[2px]"
+         style={{
+          backgroundColor: 'rgba(140, 82, 255, 0.88)',
+          boxShadow: '0 0 40px rgba(0, 0, 0, 0.85)'
+         }}
+      >
+          <p className="text-[11px] sm:text-xs font-black uppercase tracking-[0.45em] text-amber-300/90 mb-1 drop-shadow-[2px_2px_0px_#000]">
+            TURN BEGINS
+          </p>
+          <h2 className="text-2xl sm:text-4xl font-black uppercase tracking-[0.22em] text-amber-400 drop-shadow-[3px_3px_0px_#000]">
+            NEW JUDGE: {activeJudgeBanner.judgeName}
+          </h2>
+        </div>
+      </div>
+    );
+  };
+
+  const bannerStyleTag = (
+    <style>{`
+      @keyframes dsJudgeFade {
+        0% {
+          opacity: 0;
+          letter-spacing: 0.14em;
+        }
+        22% {
+          opacity: 1;
+          letter-spacing: 0.24em;
+        }
+        75% {
+          opacity: 1;
+          letter-spacing: 0.28em;
+        }
+        100% {
+          opacity: 0;
+          letter-spacing: 0.32em;
+        }
+      }
+    `}</style>
+  );
 
   if (loading) {
     return (
       <div className="min-h-screen comic-bg flex items-center justify-center p-6">
+        {bannerStyleTag}
         <div
           className="comic-panel p-6 rounded-3xl flex flex-col items-center comic-glow-gold shadow-2xl box-border gap-6 bg-[#18181f]"
           style={{ width: '480px', maxWidth: '100%' }}
@@ -734,6 +890,7 @@ export default function App() {
   if (!currentRoom || !roomData) {
     return (
       <div className="min-h-screen w-full comic-bg text-white flex items-center justify-center p-4">
+        {bannerStyleTag}
         <div
           className="comic-panel p-8 sm:p-10 rounded-3xl flex flex-col gap-5 comic-glow-gold shadow-2xl box-border overflow-hidden"
           style={{ width: '480px', maxWidth: '100%' }}
@@ -814,15 +971,24 @@ export default function App() {
 
     return (
       <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center justify-center">
+        {bannerStyleTag}
+        {renderDarkSoulsJudgeBanner()}
         <div
           className="comic-panel p-6 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-6"
           style={{ width: '480px', maxWidth: '100%' }}
         >
-          {/* Top Section: Room Code & Winning Score */}
-          <div className="flex justify-between items-center w-full">
+          {/* Top Section: Room Code, Leave Room & Winning Score */}
+          <div className="flex justify-between items-start w-full gap-2">
             <div>
               <span className="text-xs text-emerald-400 uppercase tracking-widest font-black">Room Code</span>
               <h2 className="text-4xl font-black tracking-widest text-white">{currentRoom}</h2>
+              <button
+                type="button"
+                onClick={handleLeaveRoom}
+                className="mt-2 px-3 py-1 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border-2 border-black text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer transition-all"
+              >
+                Leave Room
+              </button>
             </div>
             <div className="text-right">
               <span className="text-xs text-amber-400 uppercase tracking-widest font-black">Winning Score</span>
@@ -928,6 +1094,7 @@ export default function App() {
     const goalScore = roomData.winningScore || 5;
     return (
       <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center justify-center text-center">
+        {bannerStyleTag}
         <div
           className="comic-panel p-8 rounded-3xl flex flex-col items-center box-border mx-auto comic-glow-gold"
           style={{ width: '480px', maxWidth: '100%' }}
@@ -968,6 +1135,7 @@ export default function App() {
                 submissions: null,
                 judgePick: null,
                 roundWinner: null,
+                judgeBanner: null,
                 scores: resetScores,
                 hands: resetHands,
                 players: resetPlayers
@@ -1004,9 +1172,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center">
+      {bannerStyleTag}
+      {renderDarkSoulsJudgeBanner()}
+
       {/* Header & Scoreboard */}
-      <div className={`w-full max-w-4xl flex justify-between items-center mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
-        <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
+      <div className={`w-full max-w-4xl flex justify-between items-center gap-3 mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
+          <button
+            type="button"
+            onClick={handleLeaveRoom}
+            className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border-2 border-black text-[11px] font-black uppercase tracking-wider shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] cursor-pointer transition-all"
+          >
+            Leave
+          </button>
+        </div>
         <div className="flex items-center flex-wrap justify-center">
           {Object.values(playersMap).map((p, idx) => {
             const isJudgeChip = roomData.judge && playersMap[roomData.judge]?.name === p.name;
