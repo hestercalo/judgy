@@ -368,7 +368,7 @@ export default function App() {
   const handleCreateRoom = async () => {
     const cleanName = playerName.trim().slice(0, 12);
     if (!cleanName) {
-      alert("Please enter your name first!");
+      alert("Please enter your name first!　名前を入力してからロビーを作ってください！");
       return;
     }
 
@@ -413,7 +413,7 @@ export default function App() {
 
   const cleanName = playerName.trim().slice(0, 12);
   if (!cleanName || !roomCode.trim()) {
-    alert("Please enter your name and a room code!");
+    alert("Please enter your name and a room code!　名前とルームコードを入力してからロビーに入ってください！");
     return;
   }
 
