@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GreenCard, PurpleCard, CardBack } from './components/Cards';
+import JudgeDrawPad from './components/JudgeDrawPad';
 import RulesModal from './components/RulesModal';
 import { db } from './firebase';
 import { ref, set, get, child, update, onValue, runTransaction, onDisconnect, remove } from 'firebase/database';
@@ -29,6 +30,7 @@ export default function App() {
   const [selectedCards, setSelectedCards] = useState([]);
   const [submittingWinner, setSubmittingWinner] = useState(false);
   const [activeJudgeBanner, setActiveJudgeBanner] = useState(null);
+  const [promptCardSize, setPromptCardSize] = useState({ width: 360, height: 244 });
 
   const myPlayerKeyRef = useRef(null);
   const discPlayerRef = useRef(null);
@@ -36,6 +38,7 @@ export default function App() {
   const lastSeenBannerIdRef = useRef(null);
   const bannerTimerRef = useRef(null);
   const prevStatusRef = useRef(null);
+  const promptCardRef = useRef(null);
 
   const handleToggleMute = () => {
     sound.unlock();
@@ -240,6 +243,7 @@ export default function App() {
           const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
           const updates = {
             judge: nextJudge,
+            drawing: null,
             judgeBanner: {
               id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
               judgeName: nextJudgeName
@@ -272,6 +276,26 @@ export default function App() {
 
     return () => unsubscribe();
   }, [currentRoom, playerName]);
+
+  useEffect(() => {
+    const el = promptCardRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 120 && rect.height > 100) {
+        setPromptCardSize({
+          width: Math.round(rect.width),
+          height: Math.max(220, Math.round(rect.height * 0.92)),
+        });
+      }
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [currentRoom, roomData?.status, roomData?.currentGreen?.id]);
 
   const handleLeaveRoom = async () => {
     const roomToLeave = currentRoom;
@@ -415,6 +439,8 @@ export default function App() {
         host: playerKey,
         status: 'lobby',
         winningScore: clampedScore,
+        drawingEnabled: true,
+        drawing: null,
         selectedPacks: availablePacks.filter(pack => pack !== '小学校'),
         deck: [],
         discardPile: [],
@@ -554,6 +580,16 @@ export default function App() {
     });
   };
 
+  const handleToggleDrawing = async () => {
+    if (!currentRoom || !roomData) return;
+    sound.cardTap();
+    const nextEnabled = !(roomData.drawingEnabled ?? true);
+    await update(ref(db, `rooms/${currentRoom}`), {
+      drawingEnabled: nextEnabled,
+      drawing: nextEnabled ? roomData.drawing || null : null
+    });
+  };
+
   const handleStartGame = async () => {
     const playerKeys = Object.keys(roomData.players || {});
     if (playerKeys.length < 3) {
@@ -611,6 +647,7 @@ export default function App() {
 
     await update(ref(db, `rooms/${currentRoom}`), {
       status: 'playing',
+      drawing: null,
       currentGreen: nextGreen,
       greenDeck: remainingGreenDeck,
       greenDiscard: [],
@@ -836,6 +873,7 @@ export default function App() {
 
     await update(ref(db, `rooms/${currentRoom}`), {
       status: 'playing',
+      drawing: null,
       currentGreen: nextGreen,
       judge: nextJudge,
       submissions: null,
@@ -1007,6 +1045,7 @@ export default function App() {
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
       : availablePacks;
+    const drawingEnabled = roomData.drawingEnabled ?? true;
 
     return (
       <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center justify-center">
@@ -1077,6 +1116,41 @@ export default function App() {
 
           {/* Divider Line */}
           <div className="border-t-4 border-zinc-800 w-full"></div>
+
+          {/* Live Drawing Hint Toggle */}
+          <div className="flex items-center justify-between w-full bg-zinc-900/90 px-4 py-2.5 rounded-2xl border-4 border-black shadow-[3px_3px_0px_#000]">
+            <div>
+              <span className="text-xs font-black uppercase tracking-wider text-purple-300 block">
+                🎨 Judge Sketch Pad
+              </span>
+              <span className="text-[11px] font-bold text-zinc-400">
+                Judge draws live hints beside the prompt card
+              </span>
+            </div>
+            {isHost ? (
+              <button
+                type="button"
+                onClick={handleToggleDrawing}
+                className={`px-3 py-1 rounded-xl border-2 border-black text-xs font-black uppercase tracking-wider shadow-[2px_2px_0px_#000] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer transition-all ${
+                  drawingEnabled
+                    ? 'bg-purple-600 hover:bg-purple-500 text-white'
+                    : 'bg-zinc-800 hover:bg-zinc-700 text-zinc-400'
+                }`}
+              >
+                {drawingEnabled ? 'ON' : 'OFF'}
+              </button>
+            ) : (
+              <span
+                className={`px-3 py-1 rounded-xl border-2 border-black text-xs font-black uppercase tracking-wider ${
+                  drawingEnabled
+                    ? 'bg-purple-600/80 text-white'
+                    : 'bg-zinc-800 text-zinc-400'
+                }`}
+              >
+                {drawingEnabled ? 'ON' : 'OFF'}
+              </span>
+            )}
+          </div>
 
           {/* Card Packs Selector */}
           <div className="flex flex-col w-full">
@@ -1199,6 +1273,7 @@ export default function App() {
               });
               await update(ref(db, `rooms/${currentRoom}`), {
                 status: 'lobby',
+                drawing: null,
                 winner: null,
                 submissions: null,
                 judgePick: null,
@@ -1226,6 +1301,8 @@ export default function App() {
     k => playersMap[k]?.name === playerName
   );
   const requiredPick = roomData.currentGreen?.pick || 1;
+  const drawingEnabled = roomData.drawingEnabled ?? true;
+  const currentJudgeName = playersMap[roomData.judge]?.name || 'Judge';
 
   const activePlayerKeys = Object.keys(playersMap).filter(k => !playersMap[k]?.queuedNextRound);
   const totalPlayersCount = activePlayerKeys.length;
@@ -1238,13 +1315,15 @@ export default function App() {
       ? 'comic-glow-purple'
       : 'comic-glow-gold';
 
+  const showLiveSketchBesidePrompt = roomData.status === 'playing' && drawingEnabled && !isQueuedNextRound;
+
   return (
     <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center">
       {bannerStyleTag}
       {renderDarkSoulsJudgeBanner()}
 
       {/* Header & Scoreboard */}
-      <div className={`w-full max-w-4xl flex justify-between items-center gap-3 mb-6 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
+      <div className={`w-full max-w-5xl flex justify-between items-center gap-4 mb-8 comic-panel px-5 py-3.5 rounded-2xl ${phaseGlowClass}`}>
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-emerald-400 font-black text-xs tracking-wider">ROOM: {currentRoom} (Goal: {roomData.winningScore || 5})</span>
           <button
@@ -1284,20 +1363,52 @@ export default function App() {
         <span className="text-zinc-300 text-xs font-black tracking-wider">JUDGE: <strong className="text-purple-400">{playersMap[roomData.judge]?.name}</strong></span>
       </div>
 
-      {/* Prompt Card */}
-      <div className="mb-6">
+      {/* Prompt Card (+ Card-Matched Sketch Pad To The Right During Active Round) */}
+      <div
+        className="mb-10 w-full max-w-6xl"
+        style={{
+          display: 'flex',
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '32px',
+        }}
+      >
         {roomData.currentGreen && (
-          <GreenCard
-            text={roomData.currentGreen.text}
-            jp={roomData.currentGreen.jp}
-            isJudge={isCurrentJudge}
-          />
+          <div ref={promptCardRef} style={{ flexShrink: 0 }}>
+            <GreenCard
+              text={roomData.currentGreen.text}
+              jp={roomData.currentGreen.jp}
+              isJudge={isCurrentJudge}
+            />
+          </div>
+        )}
+
+        {showLiveSketchBesidePrompt && (
+          <div
+            style={{
+              width: `${promptCardSize.width}px`,
+              height: `${promptCardSize.height}px`,
+              maxWidth: '100%',
+              flexShrink: 0,
+            }}
+          >
+            <JudgeDrawPad
+              roomCode={currentRoom}
+              mode={isCurrentJudge ? 'judge' : 'viewer'}
+              judgeName={currentJudgeName}
+              width={promptCardSize.width}
+              height={promptCardSize.height}
+              onStrokeStart={isCurrentJudge ? () => sound.cardTap() : null}
+            />
+          </div>
         )}
       </div>
 
       {/* ROUND WINNER REVEAL PHASE */}
       {roomData.status === 'round-result' && roomData.roundWinner ? (
-        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
@@ -1370,7 +1481,7 @@ export default function App() {
         </div>
       ) : isQueuedNextRound ? (
         // --- HOT-JOINED PLAYER WAITING FOR NEXT ROUND ---
-        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
@@ -1382,7 +1493,7 @@ export default function App() {
       ) : roomData.status === 'judging' ? (
         /* JUDGING PHASE / SUBMISSIONS REVEAL */
         isCurrentJudge ? (
-          <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+          <div className="w-full max-w-5xl flex flex-col items-center mb-8">
             <h3 className="text-xl font-black text-purple-300 mb-2 drop-shadow tracking-wide">SELECT THE WINNER!</h3>
             <p className="text-zinc-300 text-xs font-bold mb-5">All submissions are in. Tap a selection to pick it, then hit submit:</p>
             <div className="flex flex-wrap gap-6 justify-center">
@@ -1431,7 +1542,7 @@ export default function App() {
             )}
           </div>
         ) : (
-          <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+          <div className="w-full max-w-5xl flex flex-col items-center mb-8">
             <div
               className="comic-panel text-center p-5 rounded-3xl mb-6 comic-glow-purple box-border mx-auto"
               style={{ width: '480px', maxWidth: '100%' }}
@@ -1486,14 +1597,14 @@ export default function App() {
         )
       ) : isCurrentJudge ? (
         // --- JUDGE WAITING SCREEN ---
-        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-purple box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
           >
             <h3 className="text-lg font-black text-purple-300 mb-1.5">YOU ARE THE JUDGE!</h3>
             <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
-            <p className="text-zinc-200 text-xs font-bold mb-2.5">他のプレイヤーがこのカードの意味を理解できない場合は、身振り手振りだけで説明してください！日本語は使わないでください！</p>
+            <p className="text-zinc-200 text-xs font-bold mb-2.5">他のプレイヤーがこのカードの意味を理解できない場合は、右上にあるSKETCHPADを使ってください！できるだけ、日本語は使わないでください！</p>
             <p className="text-xs font-black text-amber-400">
               Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
             </p>
@@ -1511,7 +1622,7 @@ export default function App() {
         </div>
       ) : hasSubmitted ? (
         // --- PLAYER WAITING SCREEN ---
-        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
             style={{ width: '480px', maxWidth: '100%' }}
@@ -1532,7 +1643,7 @@ export default function App() {
         </div>
       ) : (
         // --- PLAYER SELECTION HAND SCREEN ---
-        <div className="w-full max-w-4xl flex flex-col items-center mb-6">
+        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <h3 className="text-base font-black text-zinc-200 mb-3 tracking-wider uppercase drop-shadow">
             SELECT {requiredPick} CARD{requiredPick > 1 ? 'S' : ''} FROM YOUR HAND:
           </h3>
