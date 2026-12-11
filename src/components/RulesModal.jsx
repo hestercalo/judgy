@@ -34,7 +34,7 @@ export default function RulesModal({ isOpen, onClose }) {
               onClick={() => setLang('jp')}
               style={{
                 fontWeight: '900',
-                backgroundColor: lang === 'jp' ? '#9333ea' : '#18181b',
+                backgroundColor: lang === 'jp' ? '#8c52ff' : '#18181b',
                 color: lang === 'jp' ? '#ffffff' : '#d4d4d8',
                 fontFamily: 'inherit',
               }}
@@ -72,7 +72,7 @@ export default function RulesModal({ isOpen, onClose }) {
           onClick={onClose}
           style={{
             fontWeight: '900',
-            backgroundColor: lang === 'en' ? '#ffd21f' : '#9333ea',
+            backgroundColor: lang === 'en' ? '#ffd21f' : '#8c52ff',
             color: '#000000',
             fontFamily: 'inherit',
           }}
