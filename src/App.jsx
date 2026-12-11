@@ -18,6 +18,8 @@ const THEME = {
   purpleTranslucent: 'rgba(140, 82, 255, 0.88)',
   purpleActive: 'rgba(140, 82, 255, 0.94)',
   purpleSoft: 'rgba(140, 82, 255, 0.22)',
+  green: '#16a34a',
+  greenHover: '#22c55e',
   ink: '#000000',
   panelDark: '#141320',
   surfaceDark: '#1b192b',
@@ -1174,11 +1176,11 @@ export default function App() {
         {bannerStyleTag}
         {renderDarkSoulsJudgeBanner()}
         <div
-          className="comic-panel p-6 sm:p-7 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-5"
+          className="comic-panel p-6 sm:p-7 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-6"
           style={{ width: '480px', maxWidth: '100%' }}
         >
           {/* Top Section: Room Code, Controls & Winning Score */}
-          <div className="flex justify-between items-start w-full gap-3">
+          <div className="flex justify-between items-start w-full gap-4">
             <div>
               <span
                 style={{
@@ -1197,7 +1199,7 @@ export default function App() {
               >
                 {currentRoom}
               </h2>
-              <div className="flex items-center gap-2 flex-wrap mt-2.5">
+              <div className="flex items-center gap-2.5 flex-wrap mt-3">
                 <ComicButton
                   onClick={handleLeaveRoom}
                   bg="#be123c"
@@ -1210,9 +1212,9 @@ export default function App() {
                 <ComicButton
                   onClick={handleToggleMute}
                   title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-                  bg={isMuted ? THEME.surfaceDark : THEME.purpleActive}
-                  hoverBg={isMuted ? '#27243d' : THEME.purple}
-                  color={isMuted ? THEME.textMuted : THEME.gold}
+                  bg={isMuted ? '#3f3f46' : THEME.green}
+                  hoverBg={isMuted ? '#52525b' : THEME.greenHover}
+                  color={THEME.textLight}
                   size="sm"
                 >
                   {isMuted ? '🔇 Muted' : '🔊 Sound'}
@@ -1289,16 +1291,6 @@ export default function App() {
               )}
             </div>
           </div>
-
-          {/* Divider Line */}
-          <div
-            className="w-full"
-            style={{
-              height: '3px',
-              backgroundColor: 'rgba(140, 82, 255, 0.35)',
-              borderRadius: '9999px',
-            }}
-          />
 
           {/* Live Drawing Hint Toggle */}
           <div
@@ -1385,7 +1377,7 @@ export default function App() {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2 w-full">
+            <div className="flex flex-wrap gap-2.5 w-full">
               {availablePacks.map((pack) => {
                 const isSelected = activePacks.includes(pack);
                 const gCount = greenCards.filter(c => c.pack === pack).length;
@@ -1448,7 +1440,7 @@ export default function App() {
             >
               Players in Lobby ({lobbyPlayers.length})
             </h3>
-            <ul className="flex flex-col gap-2 w-full box-border p-0 m-0 list-none">
+            <ul className="flex flex-col gap-3 w-full box-border p-0 m-0 list-none">
               {lobbyPlayers.map((p, idx) => (
                 <li
                   key={idx}
@@ -1484,7 +1476,7 @@ export default function App() {
             </ul>
 
             {isHost ? (
-              <div className="flex flex-col items-center w-full pt-1 gap-2">
+              <div className="flex flex-col items-center w-full pt-2 gap-2.5">
                 <StartGameButton onClick={handleStartGame} disabled={!canStartGame} />
                 {!canStartGame && (
                   <p style={{ fontSize: '12px', fontWeight: 800, color: THEME.gold, margin: 0 }}>
@@ -1661,9 +1653,9 @@ export default function App() {
           <ComicButton
             onClick={handleToggleMute}
             title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-            bg={isMuted ? THEME.surfaceDark : THEME.purpleActive}
-            hoverBg={isMuted ? '#27243d' : THEME.purple}
-            color={isMuted ? THEME.textMuted : THEME.gold}
+            bg={isMuted ? '#3f3f46' : THEME.green}
+            hoverBg={isMuted ? '#52525b' : THEME.greenHover}
+            color={THEME.textLight}
             size="xs"
           >
             {isMuted ? '🔇' : '🔊'}
@@ -1753,7 +1745,6 @@ export default function App() {
               judgeName={currentJudgeName}
               width={promptCardSize.width}
               height={promptCardSize.height}
-              onStrokeStart={isCurrentJudge ? () => sound.cardTap() : null}
             />
           </div>
         )}
