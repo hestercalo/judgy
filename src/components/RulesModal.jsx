@@ -21,7 +21,7 @@ export default function RulesModal({ isOpen, onClose }) {
               onClick={() => setLang('en')}
               style={{
                 fontWeight: '900',
-                backgroundColor: lang === 'en' ? '#ffe527' : '#18181b',
+                backgroundColor: lang === 'en' ? '#ffd21f' : '#18181b',
                 color: lang === 'en' ? '#000000' : '#d4d4d8',
                 fontFamily: 'inherit',
               }}
@@ -72,7 +72,7 @@ export default function RulesModal({ isOpen, onClose }) {
           onClick={onClose}
           style={{
             fontWeight: '900',
-            backgroundColor: lang === 'en' ? '#ffe527' : '#9333ea',
+            backgroundColor: lang === 'en' ? '#ffd21f' : '#9333ea',
             color: '#000000',
             fontFamily: 'inherit',
           }}

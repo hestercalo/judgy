@@ -1036,7 +1036,7 @@ export default function App() {
                     letterSpacing: '0.03em',
                   }}
                 >
-                  ⚡ {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+                  {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
                 </span>
               </div>
             )}
