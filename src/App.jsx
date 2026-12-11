@@ -1416,7 +1416,7 @@ export default function App() {
                         fontWeight: 700,
                       }}
                     >
-                      ({gCount}G / {pCount}P)
+                      ({gCount} Topic Cards / {pCount} Response Cards)
                     </span>
                   </button>
                 );
