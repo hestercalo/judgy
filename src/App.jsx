@@ -1046,7 +1046,7 @@ export default function App() {
                     letterSpacing: '0.03em',
                   }}
                 >
-                  ⚡ {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+                  {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
                 </span>
               </div>
             )}
@@ -1312,7 +1312,7 @@ export default function App() {
                   display: 'block',
                 }}
               >
-                🎨 Judge Sketch Pad
+                🎨 Judge Sketchpad
               </span>
               <span style={{ fontSize: '11px', fontWeight: 700, color: '#d4d4d8' }}>
                 Judge draws live hints beside the prompt card
