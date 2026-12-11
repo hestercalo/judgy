@@ -16,7 +16,6 @@ const THEME = {
   goldGlow: 'rgba(255, 210, 31, 0.85)',
   purple: '#8c52ff',
   purpleTranslucent: 'rgba(140, 82, 255, 0.88)',
-  purpleActive: 'rgba(140, 82, 255, 0.94)',
   purpleSoft: 'rgba(140, 82, 255, 0.22)',
   green: '#16a34a',
   greenHover: '#22c55e',
@@ -155,7 +154,6 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  // Register onDisconnect cleanup for current player slot & submission
   useEffect(() => {
     if (!currentRoom || !myPlayerKeyRef.current) return;
     const pKey = myPlayerKeyRef.current;
@@ -202,7 +200,6 @@ export default function App() {
       sound.syncRoleDefault(amHost);
       setIsMuted(sound.muted);
 
-      // Trigger Dark Souls-style NEW JUDGE banner whenever a new turn/judge announcement arrives
       const banner = data.judgeBanner;
       if (banner && banner.id && banner.id !== lastSeenBannerIdRef.current) {
         lastSeenBannerIdRef.current = banner.id;
@@ -236,7 +233,6 @@ export default function App() {
         setPlayerHand(myEntry.initialHand);
       }
 
-      // Host (or earliest remaining player if host left) keeps active rounds unblocked if someone drops out
       const playerKeys = Object.keys(playersObj);
       if (playerKeys.length === 0) return;
 
@@ -244,7 +240,6 @@ export default function App() {
       const amCoordinator = myPlayerKeyRef.current === hostKey;
       if (!amCoordinator) return;
 
-      // Clean up any stale submission whose player left
       const submissionsObj = data.submissions || {};
       for (const subKey of Object.keys(submissionsObj)) {
         if (!playersObj[subKey]) {
@@ -253,7 +248,6 @@ export default function App() {
       }
 
       if (data.status === 'playing' || data.status === 'judging') {
-        // Reassign judge if current judge dropped out
         if (!data.judge || !playersObj[data.judge]) {
           const eligibleJudges = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
           const nextJudge = (eligibleJudges.length > 0 ? eligibleJudges : playerKeys)[0];
@@ -267,7 +261,6 @@ export default function App() {
             }
           };
 
-          // If the new judge had already submitted as a player, remove their submission
           if (submissionsObj[nextJudge]) {
             await remove(ref(db, `rooms/${currentRoom}/submissions/${nextJudge}`));
           }
@@ -275,7 +268,6 @@ export default function App() {
           return;
         }
 
-        // Check if remaining active players have all submitted
         const activePlayerKeys = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
         const activeNonJudgeCount = activePlayerKeys.filter(k => k !== data.judge).length;
         const validSubmissionsCount = Object.keys(submissionsObj).filter(
@@ -368,7 +360,6 @@ export default function App() {
     }));
   };
 
-  // Draws `count` cards safely from the shared purple deck, reshuffling discardPile if needed
   const drawFromSharedDeck = async (code, count) => {
     const deckRef = ref(db, `rooms/${code}/deck`);
     const discardRef = ref(db, `rooms/${code}/discardPile`);
@@ -398,7 +389,6 @@ export default function App() {
     return drawnCards;
   };
 
-  // Draws the next green prompt card and moves any active prompt card to greenDiscard
   const drawNextGreenCard = async (code, previousGreenCard = null) => {
     const greenDeckRef = ref(db, `rooms/${code}/greenDeck`);
     const greenDiscardRef = ref(db, `rooms/${code}/greenDiscard`);
@@ -437,7 +427,7 @@ export default function App() {
     runTransaction(ref(db, 'stats/totalPlayers'), (current) => (Number(current) || 0) + 1).catch(() => {});
   };
 
-  const getScoreKey = (name) => encodeURIComponent(name.trim().toLowerCase());
+  const getScoreKey = (name) => encodeURIComponent(name.trim().toLowerCase()).replace(/\./g, '%2E');
 
   const handleCreateRoom = async () => {
     sound.unlock();
@@ -508,7 +498,6 @@ export default function App() {
           ([, p]) => p.name?.toLowerCase() === cleanName.toLowerCase()
         );
 
-        // Block if someone with that name is already active in the room
         if (matchingEntry) {
           alert("That name is already taken in this room! Pick another name.");
           setJoiningRoom(false);
@@ -624,11 +613,11 @@ export default function App() {
     const neededPurpleCards = playerKeys.length * HAND_SIZE;
 
     if (filteredGreen.length === 0) {
-      alert("Selected packs have 0 Green prompt cards! Please enable another pack.");
+      alert("Selected packs have 0 Topic cards! Please enable another pack.");
       return;
     }
     if (filteredPurple.length < neededPurpleCards) {
-      alert(`Not enough Purple cards (${filteredPurple.length}) for ${playerKeys.length} players! Select more packs.`);
+      alert(`Not enough Response cards (${filteredPurple.length}) for ${playerKeys.length} players! Select more packs.`);
       return;
     }
 
@@ -727,7 +716,6 @@ export default function App() {
       playerKey: playerKey
     });
 
-    // Remove submitted cards from player's hand and draw replacements from shared deck
     const submittedKeys = selectedCards.map(c => c.uniqueKey);
     const remainingHand = playerHand.filter(c => !submittedKeys.includes(c.uniqueKey));
     const replacementCards = await drawFromSharedDeck(currentRoom, selectedCards.length);
@@ -869,7 +857,6 @@ export default function App() {
     const playersObj = roomData.players || {};
     const playerKeys = Object.keys(playersObj);
 
-    // Activate any hot-joined players for the new round
     const activatedPlayers = {};
     for (const k of playerKeys) {
       if (playersObj[k]?.queuedNextRound) {
@@ -939,6 +926,9 @@ export default function App() {
 
   const bannerStyleTag = (
     <style>{`
+      button, input, select, textarea {
+        font-family: inherit;
+      }
       @keyframes dsJudgeFade {
         0% {
           opacity: 0;
@@ -1046,7 +1036,7 @@ export default function App() {
                     letterSpacing: '0.03em',
                   }}
                 >
-                  {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+                  ⚡ {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
                 </span>
               </div>
             )}
@@ -1321,7 +1311,7 @@ export default function App() {
             {isHost ? (
               <ComicButton
                 onClick={handleToggleDrawing}
-                bg={drawingEnabled ? THEME.purpleActive : THEME.surfaceDark}
+                bg={drawingEnabled ? THEME.purpleTranslucent : THEME.surfaceDark}
                 hoverBg={drawingEnabled ? THEME.purple : '#27243d'}
                 color={drawingEnabled ? THEME.gold : '#a1a1aa'}
                 size="sm"
@@ -1349,7 +1339,7 @@ export default function App() {
 
           {/* Card Packs Selector */}
           <div className="flex flex-col w-full gap-2.5">
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center w-full">
               <h3
                 style={{
                   fontSize: '11px',
@@ -1380,8 +1370,8 @@ export default function App() {
             <div className="flex flex-wrap gap-2.5 w-full">
               {availablePacks.map((pack) => {
                 const isSelected = activePacks.includes(pack);
-                const gCount = greenCards.filter(c => c.pack === pack).length;
-                const pCount = purpleCards.filter(c => c.pack === pack).length;
+                const topicCount = greenCards.filter(c => c.pack === pack).length;
+                const responseCount = purpleCards.filter(c => c.pack === pack).length;
 
                 return (
                   <button
@@ -1392,13 +1382,14 @@ export default function App() {
                     style={{
                       appearance: 'none',
                       WebkitAppearance: 'none',
-                      padding: '6px 12px',
+                      fontFamily: 'inherit',
+                      padding: '7px 14px',
                       borderRadius: '12px',
-                      backgroundColor: isSelected ? THEME.purpleActive : THEME.panelDark,
-                      color: isSelected ? THEME.gold : '#8e8aa6',
+                      backgroundColor: isSelected ? THEME.purpleTranslucent : THEME.panelDark,
+                      color: isSelected ? THEME.gold : '#a1a1aa',
                       border: `2px solid ${THEME.ink}`,
-                      boxShadow: isSelected ? `2px 2px 0px ${THEME.ink}` : 'none',
-                      opacity: isSelected ? 1 : 0.72,
+                      boxShadow: isSelected ? `3px 3px 0px ${THEME.ink}` : `2px 2px 0px ${THEME.ink}`,
+                      opacity: isSelected ? 1 : 0.78,
                       fontSize: '12px',
                       fontWeight: 900,
                       display: 'inline-flex',
@@ -1408,7 +1399,9 @@ export default function App() {
                       transition: 'transform 120ms ease, background-color 120ms ease',
                     }}
                   >
-                    <span>{isSelected ? '✓' : '+'} {pack}</span>
+                    <span style={{ color: isSelected ? THEME.gold : '#a1a1aa' }}>
+                      {isSelected ? '✓' : '+'} {pack}
+                    </span>
                     <span
                       style={{
                         fontSize: '10px',
@@ -1416,7 +1409,7 @@ export default function App() {
                         fontWeight: 700,
                       }}
                     >
-                      ({gCount} Topic Cards / {pCount} Response Cards)
+                      ({topicCount} Topic Cards / {responseCount} Response Cards)
                     </span>
                   </button>
                 );
@@ -1440,7 +1433,18 @@ export default function App() {
             >
               Players in Lobby ({lobbyPlayers.length})
             </h3>
-            <ul className="flex flex-col gap-3 w-full box-border p-0 m-0 list-none">
+            <ul
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                width: '100%',
+                padding: 0,
+                margin: 0,
+                listStyle: 'none',
+                boxSizing: 'border-box',
+              }}
+            >
               {lobbyPlayers.map((p, idx) => (
                 <li
                   key={idx}
@@ -2099,6 +2103,7 @@ function ComicInput({
         boxSizing: 'border-box',
         appearance: 'none',
         WebkitAppearance: 'none',
+        fontFamily: 'inherit',
         backgroundColor: THEME.panelDark,
         color: THEME.textLight,
         border: `3px solid ${THEME.ink}`,
@@ -2157,6 +2162,7 @@ function ComicButton({
       style={{
         appearance: 'none',
         WebkitAppearance: 'none',
+        fontFamily: 'inherit',
         boxSizing: 'border-box',
         display: 'inline-flex',
         alignItems: 'center',
