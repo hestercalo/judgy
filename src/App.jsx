@@ -332,7 +332,6 @@ function JudgyGame() {
         const amCoordinator = myPlayerKeyRef.current === hostKey;
         if (!amCoordinator) return;
 
-        // Ensure a remaining player becomes host if the previous host disconnected
         if (!playersObj[data.host] && playersObj[hostKey] && !playersObj[hostKey].isHost) {
           await update(ref(db, `rooms/${currentRoom}`), {
             host: hostKey,
@@ -1882,16 +1881,24 @@ function JudgyGame() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-6 justify-center">
+          <div
+            className="flex flex-wrap justify-center"
+            style={{
+              columnGap: '28px',
+              rowGap: '24px',
+              paddingInline: '8px',
+            }}
+          >
             {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
               const isRoundWinner = roomData.roundWinner.playerKey === playerKey;
               const ownerName = playersMap?.[playerKey]?.name || 'Player';
               return (
                 <div
                   key={playerKey}
-                  className={`select-none flex flex-col items-center gap-2 max-w-xs transition-transform duration-150 ${
+                  className={`select-none flex flex-col items-center gap-2 w-fit transition-transform duration-150 ${
                     isRoundWinner ? '-translate-y-1 scale-105' : 'opacity-65'
                   }`}
+                  style={{ paddingInline: '4px' }}
                 >
                   <span
                     style={{
@@ -1972,16 +1979,24 @@ function JudgyGame() {
             <p className="text-zinc-300 text-xs font-bold mb-5">
               All submissions are in. Tap a selection to pick it, then hit submit:
             </p>
-            <div className="flex flex-wrap gap-6 justify-center">
+            <div
+              className="flex flex-wrap justify-center"
+              style={{
+                columnGap: '28px',
+                rowGap: '24px',
+                paddingInline: '8px',
+              }}
+            >
               {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
                 const isWinnerSelected = selectedWinnerKey === playerKey;
                 return (
                   <div
                     key={playerKey}
                     onClick={() => handleSelectWinner(playerKey)}
-                    className={`cursor-pointer select-none flex flex-col gap-2 max-w-xs transition-transform duration-150 ${
+                    className={`cursor-pointer select-none flex flex-col gap-2 w-fit transition-transform duration-150 ${
                       isWinnerSelected ? '-translate-y-1 scale-105' : 'hover:scale-[1.02]'
                     }`}
+                    style={{ paddingInline: '4px' }}
                   >
                     <div className="flex flex-col gap-2">
                       {sub?.cards?.map((cardObj, i) => (
@@ -2034,15 +2049,23 @@ function JudgyGame() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-6 justify-center">
+            <div
+              className="flex flex-wrap justify-center"
+              style={{
+                columnGap: '28px',
+                rowGap: '24px',
+                paddingInline: '8px',
+              }}
+            >
               {Object.entries(roomData.submissions || {}).map(([playerKey, sub]) => {
                 const isJudgeEyeing = selectedWinnerKey === playerKey;
                 return (
                   <div
                     key={playerKey}
-                    className={`select-none flex flex-col items-center gap-2 max-w-xs transition-transform duration-150 ${
+                    className={`select-none flex flex-col items-center gap-2 w-fit transition-transform duration-150 ${
                       isJudgeEyeing ? '-translate-y-1 scale-105' : ''
                     }`}
+                    style={{ paddingInline: '4px' }}
                   >
                     {isJudgeEyeing && (
                       <span
