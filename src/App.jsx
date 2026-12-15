@@ -26,7 +26,71 @@ const THEME = {
   textMuted: '#c4b5fd',
 };
 
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'An unexpected display error occurred.',
+    };
+  }
+
+  componentDidCatch(error, info) {
+    console.error('Judgy ErrorBoundary caught error:', error, info);
+  }
+
+  handleRecover = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen comic-bg text-white flex items-center justify-center p-6">
+          <div
+            className="comic-panel p-7 rounded-3xl flex flex-col items-center text-center gap-4 comic-glow-gold"
+            style={{ width: '480px', maxWidth: '100%' }}
+          >
+            <h2
+              className="text-2xl font-black tracking-wide drop-shadow-[2px_2px_0px_#000]"
+              style={{ color: THEME.gold }}
+            >
+              DISPLAY GLITCH CAUGHT!
+            </h2>
+            <p className="text-zinc-200 text-xs sm:text-sm font-bold">
+              A round transition hiccup happened, so we stopped the screen from going blank.
+            </p>
+            <ComicButton
+              onClick={this.handleRecover}
+              bg={THEME.purpleTranslucent}
+              hoverBg={THEME.purple}
+              color={THEME.gold}
+              size="sm"
+            >
+              Recover Screen
+            </ComicButton>
+          </div>
+        </div>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 export default function App() {
+  return (
+    <ErrorBoundary>
+      <JudgyGame />
+    </ErrorBoundary>
+  );
+}
+
+function JudgyGame() {
   const [greenCards, setGreenCards] = useState([]);
   const [purpleCards, setPurpleCards] = useState([]);
   const [availablePacks, setAvailablePacks] = useState([]);
@@ -154,132 +218,171 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
+  // Stable Firebase onDisconnect cleanup tied to room + player key and connection state
   useEffect(() => {
     if (!currentRoom || !myPlayerKeyRef.current) return;
     const pKey = myPlayerKeyRef.current;
     const playerSlotRef = ref(db, `rooms/${currentRoom}/players/${pKey}`);
     const submissionSlotRef = ref(db, `rooms/${currentRoom}/submissions/${pKey}`);
+    const connectedRef = ref(db, '.info/connected');
 
-    const discPlayer = onDisconnect(playerSlotRef);
-    const discSub = onDisconnect(submissionSlotRef);
-    discPlayerRef.current = discPlayer;
-    discSubRef.current = discSub;
+    const registerDisconnects = () => {
+      if (discPlayerRef.current) {
+        discPlayerRef.current.cancel().catch(() => {});
+      }
+      if (discSubRef.current) {
+        discSubRef.current.cancel().catch(() => {});
+      }
+      const discPlayer = onDisconnect(playerSlotRef);
+      const discSub = onDisconnect(submissionSlotRef);
+      discPlayerRef.current = discPlayer;
+      discSubRef.current = discSub;
 
-    discPlayer.remove().catch(() => {});
-    discSub.remove().catch(() => {});
+      discPlayer.remove().catch(() => {});
+      discSub.remove().catch(() => {});
+    };
+
+    registerDisconnects();
+
+    const unsubConn = onValue(connectedRef, (snap) => {
+      if (snap.val() === true) {
+        registerDisconnects();
+      }
+    });
 
     return () => {
-      discPlayer.cancel().catch(() => {});
-      discSub.cancel().catch(() => {});
-      if (discPlayerRef.current === discPlayer) discPlayerRef.current = null;
-      if (discSubRef.current === discSub) discSubRef.current = null;
+      unsubConn();
+      if (discPlayerRef.current) {
+        discPlayerRef.current.cancel().catch(() => {});
+        discPlayerRef.current = null;
+      }
+      if (discSubRef.current) {
+        discSubRef.current.cancel().catch(() => {});
+        discSubRef.current = null;
+      }
     };
-  }, [currentRoom, roomData?.players]);
+  }, [currentRoom]);
 
   useEffect(() => {
     if (!currentRoom) return;
 
     const roomRef = ref(db, `rooms/${currentRoom}`);
     const unsubscribe = onValue(roomRef, async (snapshot) => {
-      const data = snapshot.val();
-      if (!data) return;
-
-      setRoomData(data);
-      setSubmittingWinner(false);
-
-      if (data.status !== 'playing') {
-        setSelectedCards([]);
-      }
-
-      const playersObj = data.players || {};
-
-      const amHost = Boolean(
-        (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]?.isHost) ||
-        Object.values(playersObj).find(p => p.name === playerName)?.isHost
-      );
-      sound.syncRoleDefault(amHost);
-      setIsMuted(sound.muted);
-
-      const banner = data.judgeBanner;
-      if (banner && banner.id && banner.id !== lastSeenBannerIdRef.current) {
-        lastSeenBannerIdRef.current = banner.id;
-        const resolvedJudgeName = banner.judgeName || playersObj[data.judge]?.name || 'Player';
-        setActiveJudgeBanner({ id: banner.id, judgeName: resolvedJudgeName });
-        sound.newJudge();
-        if (bannerTimerRef.current) {
-          clearTimeout(bannerTimerRef.current);
-        }
-        bannerTimerRef.current = setTimeout(() => {
-          setActiveJudgeBanner(null);
-        }, 3200);
-      }
-
-      if (prevStatusRef.current && prevStatusRef.current !== data.status) {
-        if (data.status === 'judging') {
-          sound.allSubmitted();
-        } else if (data.status === 'round-result') {
-          sound.roundWinner();
-        } else if (data.status === 'game-over') {
-          sound.gameOver();
-        }
-      }
-      prevStatusRef.current = data.status;
-
-      const myEntry =
-        (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]) ||
-        Object.values(playersObj).find(p => p.name === playerName);
-
-      if (myEntry?.initialHand && Array.isArray(myEntry.initialHand)) {
-        setPlayerHand(myEntry.initialHand);
-      }
-
-      const playerKeys = Object.keys(playersObj);
-      if (playerKeys.length === 0) return;
-
-      const hostKey = playersObj[data.host] ? data.host : playerKeys[0];
-      const amCoordinator = myPlayerKeyRef.current === hostKey;
-      if (!amCoordinator) return;
-
-      const submissionsObj = data.submissions || {};
-      for (const subKey of Object.keys(submissionsObj)) {
-        if (!playersObj[subKey]) {
-          await remove(ref(db, `rooms/${currentRoom}/submissions/${subKey}`));
-        }
-      }
-
-      if (data.status === 'playing' || data.status === 'judging') {
-        if (!data.judge || !playersObj[data.judge]) {
-          const eligibleJudges = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
-          const nextJudge = (eligibleJudges.length > 0 ? eligibleJudges : playerKeys)[0];
-          const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
-          const updates = {
-            judge: nextJudge,
-            drawing: null,
-            judgeBanner: {
-              id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-              judgeName: nextJudgeName
-            }
-          };
-
-          if (submissionsObj[nextJudge]) {
-            await remove(ref(db, `rooms/${currentRoom}/submissions/${nextJudge}`));
-          }
-          await update(ref(db, `rooms/${currentRoom}`), updates);
+      try {
+        const data = snapshot.val();
+        if (!data) {
+          setRoomData(null);
+          setCurrentRoom(null);
           return;
         }
 
-        const activePlayerKeys = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
-        const activeNonJudgeCount = activePlayerKeys.filter(k => k !== data.judge).length;
-        const validSubmissionsCount = Object.keys(submissionsObj).filter(
-          k => k !== data.judge && playersObj[k] && !playersObj[k]?.queuedNextRound
-        ).length;
+        setRoomData(data);
+        setSubmittingWinner(false);
 
-        if (data.status === 'playing' && activeNonJudgeCount > 0 && validSubmissionsCount >= activeNonJudgeCount) {
+        if (data.status !== 'playing') {
+          setSelectedCards([]);
+        }
+
+        const playersObj = data.players || {};
+
+        const amHost = Boolean(
+          (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]?.isHost) ||
+          Object.values(playersObj).find(p => p.name === playerName)?.isHost
+        );
+        sound.syncRoleDefault(amHost);
+        setIsMuted(sound.muted);
+
+        const banner = data.judgeBanner;
+        if (banner && banner.id && banner.id !== lastSeenBannerIdRef.current) {
+          lastSeenBannerIdRef.current = banner.id;
+          const resolvedJudgeName = banner.judgeName || playersObj[data.judge]?.name || 'Player';
+          setActiveJudgeBanner({ id: banner.id, judgeName: resolvedJudgeName });
+          sound.newJudge();
+          if (bannerTimerRef.current) {
+            clearTimeout(bannerTimerRef.current);
+          }
+          bannerTimerRef.current = setTimeout(() => {
+            setActiveJudgeBanner(null);
+          }, 3200);
+        }
+
+        if (prevStatusRef.current && prevStatusRef.current !== data.status) {
+          if (data.status === 'judging') {
+            sound.allSubmitted();
+          } else if (data.status === 'round-result') {
+            sound.roundWinner();
+          } else if (data.status === 'game-over') {
+            sound.gameOver();
+          }
+        }
+        prevStatusRef.current = data.status;
+
+        const myEntry =
+          (myPlayerKeyRef.current && playersObj[myPlayerKeyRef.current]) ||
+          Object.values(playersObj).find(p => p.name === playerName);
+
+        if (myEntry?.initialHand && Array.isArray(myEntry.initialHand)) {
+          setPlayerHand(myEntry.initialHand);
+        }
+
+        const playerKeys = Object.keys(playersObj);
+        if (playerKeys.length === 0) return;
+
+        const hostKey = playersObj[data.host] ? data.host : playerKeys[0];
+        const amCoordinator = myPlayerKeyRef.current === hostKey;
+        if (!amCoordinator) return;
+
+        // Ensure a remaining player becomes host if the previous host disconnected
+        if (!playersObj[data.host] && playersObj[hostKey] && !playersObj[hostKey].isHost) {
           await update(ref(db, `rooms/${currentRoom}`), {
-            status: 'judging',
-            judgePick: null
+            host: hostKey,
+            [`players/${hostKey}/isHost`]: true
           });
         }
+
+        const submissionsObj = data.submissions || {};
+        for (const subKey of Object.keys(submissionsObj)) {
+          if (!playersObj[subKey]) {
+            await remove(ref(db, `rooms/${currentRoom}/submissions/${subKey}`));
+          }
+        }
+
+        if (data.status === 'playing' || data.status === 'judging') {
+          if (!data.judge || !playersObj[data.judge]) {
+            const eligibleJudges = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
+            const nextJudge = (eligibleJudges.length > 0 ? eligibleJudges : playerKeys)[0];
+            const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
+            const updates = {
+              judge: nextJudge,
+              drawing: null,
+              judgeBanner: {
+                id: `jb_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                judgeName: nextJudgeName
+              }
+            };
+
+            if (submissionsObj[nextJudge]) {
+              await remove(ref(db, `rooms/${currentRoom}/submissions/${nextJudge}`));
+            }
+            await update(ref(db, `rooms/${currentRoom}`), updates);
+            return;
+          }
+
+          const activePlayerKeys = playerKeys.filter(k => !playersObj[k]?.queuedNextRound);
+          const activeNonJudgeCount = activePlayerKeys.filter(k => k !== data.judge).length;
+          const validSubmissionsCount = Object.keys(submissionsObj).filter(
+            k => k !== data.judge && playersObj[k] && !playersObj[k]?.queuedNextRound
+          ).length;
+
+          if (data.status === 'playing' && activeNonJudgeCount > 0 && validSubmissionsCount >= activeNonJudgeCount) {
+            await update(ref(db, `rooms/${currentRoom}`), {
+              status: 'judging',
+              judgePick: null
+            });
+          }
+        }
+      } catch (err) {
+        console.error("Room listener error:", err);
       }
     });
 
@@ -442,6 +545,7 @@ export default function App() {
     const playerKey = `p_${Date.now()}`;
 
     try {
+      myPlayerKeyRef.current = playerKey;
       await set(ref(db, `rooms/${newCode}`), {
         host: playerKey,
         status: 'lobby',
@@ -464,13 +568,13 @@ export default function App() {
           [playerKey]: { name: cleanName, score: 0, isHost: true, hand: null }
         }
       });
-      myPlayerKeyRef.current = playerKey;
       setPlayerName(cleanName);
       setTargetScore(clampedScore);
       setCurrentRoom(newCode);
       setPlayerHand([]);
       incrementTotalPlayers();
     } catch (err) {
+      myPlayerKeyRef.current = null;
       console.error("Error creating room:", err);
     }
   };
@@ -528,6 +632,8 @@ export default function App() {
           }
         }
 
+        myPlayerKeyRef.current = playerKey;
+
         await update(ref(db, `rooms/${formattedCode}/scores`), {
           [nameKey]: savedScore
         });
@@ -547,7 +653,6 @@ export default function App() {
           initialHand: starterHand
         });
 
-        myPlayerKeyRef.current = playerKey;
         setPlayerName(cleanName);
         setCurrentRoom(formattedCode);
         setPlayerHand(starterHand || []);
@@ -560,6 +665,7 @@ export default function App() {
         setJoiningRoom(false);
       }
     } catch (err) {
+      myPlayerKeyRef.current = null;
       console.error("Error joining room:", err);
       setJoiningRoom(false);
     }
@@ -709,7 +815,9 @@ export default function App() {
 
     const playerKey =
       (myPlayerKeyRef.current && roomData.players?.[myPlayerKeyRef.current] ? myPlayerKeyRef.current : null) ||
-      Object.keys(roomData.players).find(k => roomData.players[k].name === playerName);
+      Object.keys(roomData.players || {}).find(k => roomData.players[k].name === playerName);
+
+    if (!playerKey) return;
 
     await set(ref(db, `rooms/${currentRoom}/submissions/${playerKey}`), {
       cards: selectedCards.map(c => ({ text: c.text, jp: c.jp })),
@@ -856,6 +964,7 @@ export default function App() {
     const nextGreen = await drawNextGreenCard(currentRoom, roomData.currentGreen || null);
     const playersObj = roomData.players || {};
     const playerKeys = Object.keys(playersObj);
+    if (playerKeys.length === 0) return;
 
     const activatedPlayers = {};
     for (const k of playerKeys) {
@@ -872,7 +981,8 @@ export default function App() {
     }
 
     const currentJudgeIndex = playerKeys.indexOf(roomData.judge);
-    const nextJudge = playerKeys[(currentJudgeIndex + 1) % playerKeys.length];
+    const safeIndex = currentJudgeIndex >= 0 ? currentJudgeIndex : 0;
+    const nextJudge = playerKeys[(safeIndex + 1) % playerKeys.length];
     const nextJudgeName = playersObj[nextJudge]?.name || 'Player';
 
     await update(ref(db, `rooms/${currentRoom}`), {
@@ -1036,7 +1146,7 @@ export default function App() {
                     letterSpacing: '0.03em',
                   }}
                 >
-                  {totalPlayersCountAllTime.toLocaleString()} people have played Judgy!
+                  {Number(totalPlayersCountAllTime).toLocaleString()} people have played Judgy!
                 </span>
               </div>
             )}
@@ -1048,7 +1158,6 @@ export default function App() {
           </div>
 
           <div className="flex flex-col items-center gap-4 w-full min-w-0">
-            {/* Student Name Input */}
             <div className="w-full max-w-[330px] flex flex-col">
               <label
                 htmlFor="judgy-player-name"
@@ -1077,12 +1186,10 @@ export default function App() {
               />
             </div>
 
-            {/* Host Lobby Button */}
             <div className="flex justify-center w-full pt-1">
               <HostLobbyButton onClick={handleCreateRoom} />
             </div>
 
-            {/* Divider */}
             <div className="relative flex py-1.5 items-center w-full">
               <div className="flex-grow border-t-4 border-zinc-800"></div>
               <span
@@ -1104,7 +1211,6 @@ export default function App() {
               <div className="flex-grow border-t-4 border-zinc-800"></div>
             </div>
 
-            {/* Room Code & Join Button */}
             <div className="flex flex-wrap items-end justify-center gap-3 w-full min-w-0">
               <div className="flex flex-col w-36 sm:w-40 shrink-0">
                 <label
@@ -1152,9 +1258,10 @@ export default function App() {
 
   // --- LOBBY SCREEN ---
   if (roomData.status === 'lobby') {
-    const myPlayerEntry = Object.entries(roomData.players || {}).find(([_, p]) => p.name === playerName);
-    const isHost = myPlayerEntry ? myPlayerEntry[1].isHost : false;
-    const lobbyPlayers = Object.values(roomData.players || {});
+    const lobbyEntries = Object.entries(roomData.players || {});
+    const myPlayerEntry = lobbyEntries.find(([_, p]) => p.name === playerName);
+    const isHost = myPlayerEntry ? Boolean(myPlayerEntry[1]?.isHost) : false;
+    const lobbyPlayers = lobbyEntries.map(([key, p]) => ({ key, ...p }));
     const canStartGame = lobbyPlayers.length >= 3;
     const activePacks = Array.isArray(roomData.selectedPacks) && roomData.selectedPacks.length > 0
       ? roomData.selectedPacks
@@ -1169,7 +1276,6 @@ export default function App() {
           className="comic-panel p-6 sm:p-7 rounded-3xl flex flex-col box-border mx-auto comic-glow-gold gap-6"
           style={{ width: '480px', maxWidth: '100%' }}
         >
-          {/* Top Section: Room Code, Controls & Winning Score */}
           <div className="flex justify-between items-start w-full gap-4">
             <div>
               <span
@@ -1282,7 +1388,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Live Drawing Hint Toggle */}
           <div
             className="flex items-center justify-between gap-3 w-full px-4 py-3 rounded-2xl box-border"
             style={{
@@ -1337,7 +1442,6 @@ export default function App() {
             )}
           </div>
 
-          {/* Card Packs Selector */}
           <div className="flex flex-col w-full gap-2.5">
             <div className="flex justify-between items-center w-full">
               <h3
@@ -1417,7 +1521,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* Bottom Section: Players List & Start Button */}
           <div className="flex flex-col items-center w-full gap-3">
             <h3
               style={{
@@ -1445,9 +1548,9 @@ export default function App() {
                 boxSizing: 'border-box',
               }}
             >
-              {lobbyPlayers.map((p, idx) => (
+              {lobbyPlayers.map((p) => (
                 <li
-                  key={idx}
+                  key={p.key}
                   className="px-4 py-2.5 rounded-2xl flex items-center justify-between w-full box-border"
                   style={{
                     backgroundColor: THEME.panelDark,
@@ -1542,11 +1645,12 @@ export default function App() {
               Final Standings
             </h3>
             <div className="flex flex-col gap-2">
-              {Object.values(roomData.players || {})
+              {Object.entries(roomData.players || {})
+                .map(([key, p]) => ({ key, ...p }))
                 .sort((a, b) => (b.score || 0) - (a.score || 0))
-                .map((p, idx) => (
+                .map((p) => (
                   <div
-                    key={idx}
+                    key={p.key}
                     className="flex justify-between items-center px-3.5 py-2 rounded-xl"
                     style={{
                       backgroundColor: THEME.surfaceDark,
@@ -1667,11 +1771,11 @@ export default function App() {
         </div>
 
         <div className="flex items-center flex-wrap justify-center gap-2">
-          {Object.values(playersMap).map((p, idx) => {
+          {Object.entries(playersMap).map(([pKey, p]) => {
             const isJudgeChip = roomData.judge && playersMap[roomData.judge]?.name === p.name;
             return (
               <span
-                key={idx}
+                key={pKey}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
@@ -1708,7 +1812,7 @@ export default function App() {
             letterSpacing: '0.06em',
           }}
         >
-          JUDGE: <strong style={{ color: THEME.gold }}>{playersMap[roomData.judge]?.name}</strong>
+          JUDGE: <strong style={{ color: THEME.gold }}>{playersMap[roomData.judge]?.name || 'Player'}</strong>
         </span>
       </div>
 
@@ -1727,8 +1831,8 @@ export default function App() {
         {roomData.currentGreen && (
           <div ref={promptCardRef} style={{ flexShrink: 0 }}>
             <GreenCard
-              text={roomData.currentGreen.text}
-              jp={roomData.currentGreen.jp}
+              text={roomData.currentGreen.text || ''}
+              jp={roomData.currentGreen.jp || ''}
               isJudge={isCurrentJudge}
             />
           </div>
@@ -1771,10 +1875,10 @@ export default function App() {
               className="text-2xl sm:text-3xl font-black drop-shadow-[2px_2px_0px_#000]"
               style={{ color: THEME.gold }}
             >
-              {roomData.roundWinner.playerName}
+              {roomData.roundWinner.playerName || 'Player'}
             </h3>
             <p className="text-zinc-300 text-xs font-bold mt-1">
-              Played the winning card! ({roomData.roundWinner.newScore} / {roomData.winningScore || 5} pts)
+              Played the winning card! ({roomData.roundWinner.newScore || 0} / {roomData.winningScore || 5} pts)
             </p>
           </div>
 
@@ -1805,7 +1909,7 @@ export default function App() {
                     {isRoundWinner ? `🏆 ${ownerName}` : ownerName}
                   </span>
                   <div className="flex flex-col gap-2">
-                    {sub.cards?.map((cardObj, i) => (
+                    {sub?.cards?.map((cardObj, i) => (
                       <div
                         key={i}
                         className="transition-all duration-150"
@@ -1816,8 +1920,8 @@ export default function App() {
                         }
                       >
                         <PurpleCard
-                          text={cardObj.text}
-                          jp={cardObj.jp}
+                          text={cardObj?.text || ''}
+                          jp={cardObj?.jp || ''}
                           selected={false}
                           noHover={true}
                         />
@@ -1838,12 +1942,11 @@ export default function App() {
             </div>
           ) : (
             <p className="mt-6 text-xs font-bold" style={{ color: THEME.gold }}>
-              Waiting for {playersMap[roomData.judge]?.name} to start the next round...
+              Waiting for {playersMap[roomData.judge]?.name || 'Judge'} to start the next round...
             </p>
           )}
         </div>
       ) : isQueuedNextRound ? (
-        // --- HOT-JOINED PLAYER WAITING FOR NEXT ROUND ---
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
@@ -1858,7 +1961,6 @@ export default function App() {
           </div>
         </div>
       ) : roomData.status === 'judging' ? (
-        /* JUDGING PHASE / SUBMISSIONS REVEAL */
         isCurrentJudge ? (
           <div className="w-full max-w-5xl flex flex-col items-center mb-8">
             <h3
@@ -1882,7 +1984,7 @@ export default function App() {
                     }`}
                   >
                     <div className="flex flex-col gap-2">
-                      {sub.cards?.map((cardObj, i) => (
+                      {sub?.cards?.map((cardObj, i) => (
                         <div
                           key={i}
                           className="transition-all duration-150"
@@ -1893,8 +1995,8 @@ export default function App() {
                           }
                         >
                           <PurpleCard
-                            text={cardObj.text}
-                            jp={cardObj.jp}
+                            text={cardObj?.text || ''}
+                            jp={cardObj?.jp || ''}
                             selected={false}
                             noHover={true}
                           />
@@ -1927,8 +2029,8 @@ export default function App() {
               </h3>
               <p className="text-zinc-200 text-xs font-bold">
                 {selectedWinnerKey
-                  ? `${playersMap[roomData.judge]?.name} is eyeing a card...`
-                  : `All cards submitted anonymously. ${playersMap[roomData.judge]?.name} is reviewing them...`}
+                  ? `${playersMap[roomData.judge]?.name || 'Judge'} is eyeing a card...`
+                  : `All cards submitted anonymously. ${playersMap[roomData.judge]?.name || 'Judge'} is reviewing them...`}
               </p>
             </div>
 
@@ -1960,7 +2062,7 @@ export default function App() {
                       </span>
                     )}
                     <div className="flex flex-col gap-2">
-                      {sub.cards?.map((cardObj, i) => (
+                      {sub?.cards?.map((cardObj, i) => (
                         <div
                           key={i}
                           className="transition-all duration-150"
@@ -1971,8 +2073,8 @@ export default function App() {
                           }
                         >
                           <PurpleCard
-                            text={cardObj.text}
-                            jp={cardObj.jp}
+                            text={cardObj?.text || ''}
+                            jp={cardObj?.jp || ''}
                             selected={false}
                             noHover={true}
                           />
@@ -1986,7 +2088,6 @@ export default function App() {
           </div>
         )
       ) : isCurrentJudge ? (
-        // --- JUDGE WAITING SCREEN ---
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-purple box-border mx-auto"
@@ -2017,7 +2118,6 @@ export default function App() {
           </div>
         </div>
       ) : hasSubmitted ? (
-        // --- PLAYER WAITING SCREEN ---
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <div
             className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-gold box-border mx-auto"
@@ -2040,7 +2140,6 @@ export default function App() {
           </div>
         </div>
       ) : (
-        // --- PLAYER SELECTION HAND SCREEN ---
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">
           <h3 className="text-base font-black text-zinc-200 mb-3 tracking-wider uppercase drop-shadow">
             SELECT {requiredPick} CARD{requiredPick > 1 ? 'S' : ''} FROM YOUR HAND:
