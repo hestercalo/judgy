@@ -2144,12 +2144,23 @@ function JudgyGame() {
           <h3 className="text-base font-black text-zinc-200 mb-3 tracking-wider uppercase drop-shadow">
             SELECT {requiredPick} CARD{requiredPick > 1 ? 'S' : ''} FROM YOUR HAND:
           </h3>
-          <div className="flex flex-wrap gap-5 justify-center">
+          <div
+            className="flex flex-wrap justify-center"
+            style={{
+              columnGap: '28px',
+              rowGap: '20px',
+              paddingInline: '8px',
+            }}
+          >
             {playerHand.map((card) => {
               const selectedIndex = selectedCards.findIndex(c => c.uniqueKey === card.uniqueKey);
               const isSelected = selectedIndex !== -1;
               return (
-                <div key={card.uniqueKey} className="relative">
+                <div
+                  key={card.uniqueKey}
+                  className="relative"
+                  style={{ paddingInline: '4px' }}
+                >
                   <PurpleCard
                     text={card.text}
                     jp={card.jp}

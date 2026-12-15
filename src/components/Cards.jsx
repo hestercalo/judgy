@@ -7,12 +7,12 @@ function renderFormattedText(text) {
   return parts.map((part, index) => {
     if (/^\d+$/.test(part)) {
       return (
-        <span 
-          key={index} 
-          style={{ 
-            fontFamily: 'system-ui, -apple-system, sans-serif', 
+        <span
+          key={index}
+          style={{
+            fontFamily: 'system-ui, -apple-system, sans-serif',
             WebkitTextStroke: '0px transparent',
-            fontSize: 'inherit' 
+            fontSize: 'inherit',
           }}
           className="inline-block px-1 text-black font-sans font-black"
         >
@@ -22,6 +22,37 @@ function renderFormattedText(text) {
     }
     return part;
   });
+}
+
+function JapaneseTranslationBadge({ jp, variant = 'response' }) {
+  if (!jp) return null;
+
+  const isPrompt = variant === 'prompt';
+  const isShort = jp.trim().length <= 4;
+
+  return (
+    <div
+      className="mt-3 mx-auto flex items-center justify-center font-sans"
+      style={{
+        maxWidth: isPrompt ? '94%' : '88%',
+        padding: isShort ? '6px 16px' : '7px 14px',
+        borderRadius: '12px',
+        backgroundColor: '#141320',
+        color: isPrompt ? '#ffffff' : '#ffd21f',
+        WebkitTextFillColor: isPrompt ? '#ffffff' : '#ffd21f',
+        border: '2px solid #000000',
+        boxShadow: '2px 2px 0px #000000',
+        fontSize: isShort ? '17px' : isPrompt ? '14px' : '13.5px',
+        fontWeight: 800,
+        lineHeight: 1.4,
+        letterSpacing: '0.02em',
+        textAlign: 'center',
+        overflowWrap: 'anywhere',
+      }}
+    >
+      {jp}
+    </div>
+  );
 }
 
 export function GreenCard({ text, jp, isJudge }) {
@@ -38,10 +69,10 @@ export function GreenCard({ text, jp, isJudge }) {
   };
 
   return (
-    <div 
-      className="card relative flex flex-col justify-center items-center select-none shrink-0 rounded-3xl shadow-xl overflow-hidden p-6 box-border"
-      style={{ 
-        width: '440px', 
+    <div
+      className="card relative flex flex-col justify-center items-center select-none shrink-0 rounded-3xl shadow-xl overflow-hidden p-6 pb-14 box-border"
+      style={{
+        width: '440px',
         minWidth: '440px',
         minHeight: '300px',
         height: 'auto',
@@ -49,7 +80,7 @@ export function GreenCard({ text, jp, isJudge }) {
         backgroundSize: '100% 100%',
         backgroundPosition: 'center',
         backgroundRepeat: 'no-repeat',
-        colorScheme: 'light'
+        colorScheme: 'light',
       }}
     >
       <style>{`
@@ -59,15 +90,15 @@ export function GreenCard({ text, jp, isJudge }) {
         }
       `}</style>
 
-      {/* Bottom-Right Judge-Only JP/EN Toggle Badge (matches PurpleCard toggle) */}
+      {/* Bottom-Right Judge-Only JP/EN Toggle Badge */}
       {isJudge && jp && (
         <div style={{ position: 'absolute', bottom: '10px', right: '10px' }} className="z-30 font-sans">
           <button
             type="button"
             onClick={toggleJp}
             className={`min-w-[4.5rem] min-h-[3.5rem] flex items-center justify-center text-2xl font-black px-5 py-2.5 rounded-full border-3 border-black shadow-lg transition-transform duration-150 active:scale-95 cursor-pointer ${
-              showJp 
-                ? 'bg-purple-600 text-yellow-300 border-black' 
+              showJp
+                ? 'bg-purple-600 text-yellow-300 border-black'
                 : 'bg-yellow-400 text-black hover:bg-yellow-300'
             }`}
             style={{
@@ -81,8 +112,8 @@ export function GreenCard({ text, jp, isJudge }) {
       )}
 
       {/* Center Topic Text & Judge JP Translation */}
-      <div className="relative z-10 flex flex-col items-center justify-center py-4 px-6 text-center w-full">
-        <span 
+      <div className="relative z-10 flex flex-col items-center justify-center py-3 px-6 text-center w-full">
+        <span
           className="font-childos green-card-text font-black leading-tight tracking-tight break-words whitespace-normal w-full block"
           style={{ fontSize: '2.5rem', color: '#000000' }}
         >
@@ -90,12 +121,7 @@ export function GreenCard({ text, jp, isJudge }) {
         </span>
 
         {isJudge && showJp && jp && (
-          <div 
-            style={{ color: '#4c1d95', WebkitTextFillColor: '#4c1d95' }}
-            className="mt-3 text-sm font-black bg-yellow-300/95 border-2 border-purple-900 px-3.5 py-1 rounded-lg shadow-md inline-block font-sans"
-          >
-            {jp}
-          </div>
+          <JapaneseTranslationBadge jp={jp} variant="prompt" />
         )}
       </div>
     </div>
@@ -106,9 +132,9 @@ export function CardBack({ onClick, isSelected }) {
   const bgPath = `${import.meta.env.BASE_URL}cardback.png`;
 
   return (
-    <div 
+    <div
       onClick={onClick}
-      style={{ 
+      style={{
         backgroundImage: `url("${bgPath}")`,
         backgroundSize: '100% 100%',
         backgroundPosition: 'center',
@@ -116,11 +142,11 @@ export function CardBack({ onClick, isSelected }) {
         width: '288px',
         minHeight: '208px',
         height: '208px',
-        colorScheme: 'light'
+        colorScheme: 'light',
       }}
       className={`cursor-pointer transition-transform duration-200 select-none rounded-2xl shrink-0 ${
-        isSelected 
-          ? 'scale-105 filter drop-shadow-[0_0_20px_rgba(255,255,255,0.9)] drop-shadow-[0_0_8px_rgba(255,255,255,1)]' 
+        isSelected
+          ? 'scale-105 filter drop-shadow-[0_0_20px_rgba(255,255,255,0.9)] drop-shadow-[0_0_8px_rgba(255,255,255,1)]'
           : 'hover:scale-105 shadow-lg'
       }`}
     />
@@ -137,9 +163,9 @@ export function PurpleCard({ text, jp, selected, onClick, noHover = false }) {
   };
 
   return (
-    <div 
+    <div
       onClick={onClick}
-      style={{ 
+      style={{
         backgroundImage: `url("${bgPath}")`,
         backgroundSize: '100% 100%',
         backgroundPosition: 'center',
@@ -152,13 +178,13 @@ export function PurpleCard({ text, jp, selected, onClick, noHover = false }) {
         justifyContent: 'center',
         alignItems: 'center',
         position: 'relative',
-        colorScheme: 'light'
+        colorScheme: 'light',
       }}
-      className={`card cursor-pointer transition-transform duration-200 select-none shrink-0 p-6 box-border outline-none focus:outline-none focus:ring-0 shadow-lg ${
-        selected 
-          ? `filter drop-shadow-[0_0_22px_rgba(255,255,255,0.9)] drop-shadow-[0_0_8px_rgba(255,255,255,1)] z-20${noHover ? '' : ' scale-105'}` 
-          : noHover 
-            ? '' 
+      className={`card cursor-pointer transition-transform duration-200 select-none shrink-0 p-6 pb-14 box-border outline-none focus:outline-none focus:ring-0 shadow-lg ${
+        selected
+          ? `filter drop-shadow-[0_0_22px_rgba(255,255,255,0.9)] drop-shadow-[0_0_8px_rgba(255,255,255,1)] z-20${noHover ? '' : ' scale-105'}`
+          : noHover
+            ? ''
             : 'hover:scale-105'
       }`}
     >
@@ -169,14 +195,15 @@ export function PurpleCard({ text, jp, selected, onClick, noHover = false }) {
         }
       `}</style>
 
-      {/* Top Bar: JP/EN Toggle Badge */}
+      {/* Bottom-Right JP/EN Toggle Badge */}
       <div style={{ position: 'absolute', bottom: '10px', right: '10px' }} className="z-30 font-sans">
         {jp && (
           <button
             type="button"
             onClick={toggleJp}
-            className={`min-w-[4.5rem] min-h-[3.5rem] flex items-center justify-center text-2xl font-black px-5 py-2.5 rounded-full border-3 border-black shadow-lg transition-transform duration-150 active:scale-95 ${                showJp 
-                ? 'bg-purple-600 text-yellow-300 border-black' 
+            className={`min-w-[4.5rem] min-h-[3.5rem] flex items-center justify-center text-2xl font-black px-5 py-2.5 rounded-full border-3 border-black shadow-lg transition-transform duration-150 active:scale-95 ${
+              showJp
+                ? 'bg-purple-600 text-yellow-300 border-black'
                 : 'bg-yellow-400 text-black hover:bg-yellow-300'
             }`}
             style={{
@@ -188,23 +215,18 @@ export function PurpleCard({ text, jp, selected, onClick, noHover = false }) {
           </button>
         )}
       </div>
-      
+
       {/* Center Text Area */}
       <div className="text-center px-4 z-10 w-full py-2">
-        <span 
+        <span
           className="font-childos purple-card-text font-bold tracking-tight leading-snug break-words whitespace-normal block w-full"
           style={{ fontSize: '2rem' }}
         >
           {renderFormattedText(text)}
         </span>
-        
+
         {showJp && jp && (
-          <div 
-            style={{ color: '#4c1d95', WebkitTextFillColor: '#4c1d95' }}
-            className="mt-3 text-sm font-black bg-yellow-300/95 border-2 border-purple-900 px-3.5 py-1 rounded-lg shadow-md inline-block font-sans"
-          >
-            {jp}
-          </div>
+          <JapaneseTranslationBadge jp={jp} variant="response" />
         )}
       </div>
     </div>
