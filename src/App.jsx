@@ -2131,9 +2131,18 @@ function JudgyGame() {
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">
             SUBMITTED CARDS (WAITING TO REVEAL)
           </h4>
-          <div className="flex flex-wrap justify-center gap-5">
+          <div
+            className="flex flex-wrap justify-center"
+            style={{
+              columnGap: '28px',
+              rowGap: '24px',
+              paddingInline: '8px',
+            }}
+          >
             {Array.from({ length: submissionsCount }).map((_, idx) => (
-              <CardBack key={idx} />
+              <div key={idx} style={{ paddingInline: '4px' }}>
+                <CardBack />
+              </div>
             ))}
             {submissionsCount === 0 && (
               <p className="text-zinc-400 italic text-xs font-semibold">No submissions yet...</p>
@@ -2156,9 +2165,18 @@ function JudgyGame() {
           </div>
 
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">TABLE STATUS</h4>
-          <div className="flex flex-wrap justify-center gap-5">
+          <div
+            className="flex flex-wrap justify-center"
+            style={{
+              columnGap: '28px',
+              rowGap: '24px',
+              paddingInline: '8px',
+            }}
+          >
             {Array.from({ length: submissionsCount }).map((_, idx) => (
-              <CardBack key={idx} />
+              <div key={idx} style={{ paddingInline: '4px' }}>
+                <CardBack />
+              </div>
             ))}
           </div>
         </div>
