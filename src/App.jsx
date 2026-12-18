@@ -5,6 +5,7 @@ import RulesModal from './components/RulesModal';
 import { db } from './firebase';
 import { ref, set, get, child, update, onValue, runTransaction, onDisconnect, remove } from 'firebase/database';
 import { sound } from './utils/sound';
+import { voice } from './utils/voice';
 
 const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
@@ -119,13 +120,16 @@ function JudgyGame() {
   const bannerTimerRef = useRef(null);
   const prevStatusRef = useRef(null);
   const promptCardRef = useRef(null);
+  const lastSpokenRoundStartRef = useRef(null);
 
   const handleToggleMute = () => {
     sound.unlock();
     const nextMuted = !isMuted;
     sound.setMuted(nextMuted, true);
     setIsMuted(nextMuted);
-    if (!nextMuted) {
+    if (nextMuted) {
+      voice.stop();
+    } else {
       sound.cardTap();
     }
   };
@@ -207,8 +211,23 @@ function JudgyGame() {
       if (bannerTimerRef.current) {
         clearTimeout(bannerTimerRef.current);
       }
+      voice.stop();
     };
   }, []);
+
+  // Speak the topic card once when a round starts ('playing')
+  useEffect(() => {
+    const prompt = roomData?.currentGreen;
+    if (!prompt?.text || roomData?.status !== 'playing') return;
+
+    const roundStartKey = `${roomData.judgeBanner?.id || ''}_${prompt.id || prompt.text}_${roomData.judge || ''}`;
+    if (lastSpokenRoundStartRef.current !== roundStartKey) {
+      lastSpokenRoundStartRef.current = roundStartKey;
+      if (!isMuted) {
+        voice.speak(prompt.text);
+      }
+    }
+  }, [roomData?.currentGreen, roomData?.status, roomData?.judge, roomData?.judgeBanner?.id, isMuted]);
 
   useEffect(() => {
     const statsRef = ref(db, 'stats/totalPlayers');
@@ -409,6 +428,8 @@ function JudgyGame() {
   }, [currentRoom, roomData?.status, roomData?.currentGreen?.id]);
 
   const handleLeaveRoom = async () => {
+    voice.stop();
+    lastSpokenRoundStartRef.current = null;
     const roomToLeave = currentRoom;
     const pKey = myPlayerKeyRef.current;
 
@@ -702,6 +723,9 @@ function JudgyGame() {
   };
 
   const handleStartGame = async () => {
+    voice.stop();
+    lastSpokenRoundStartRef.current = null;
+
     const playerKeys = Object.keys(roomData.players || {});
     if (playerKeys.length < 3) {
       alert("You need at least 3 players in the lobby to start the game!");
