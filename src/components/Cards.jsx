@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 // Helper to isolate numbers (so Childos doesn't render Eastern Arabic numerals)
-// and render underscore runs with the same outline/stroke treatment as the text.
+// and render underscore runs as a hand-inked blank bar aligned to the text baseline.
 function renderFormattedText(text) {
   if (!text) return null;
   const parts = text.split(/(\d+|_{2,})/);
@@ -25,16 +25,36 @@ function renderFormattedText(text) {
     }
 
     if (/^_{2,}$/.test(part)) {
-      const blankLength = Math.max(4, Math.min(8, part.length));
+      const barWidthCh = Math.min(10, Math.max(3.6, part.length * 0.62));
       return (
         <span
           key={index}
           aria-label="blank"
-          className="card-blank-bar inline-block align-baseline mx-1"
           style={{
-            width: `${blankLength * 0.65}em`,
+            display: 'inline-block',
+            width: `${barWidthCh}ch`,
+            verticalAlign: 'baseline',
+            lineHeight: 1,
+            margin: '0 0.02em',
+            transform: 'translate(-0.14em, 0.16em)',
           }}
-        />
+        >
+          <svg
+            viewBox="0 0 120 20"
+            fill="none"
+            className="w-full h-[0.34em] overflow-visible card-blank-svg block"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 11C32 10 86 10.2 117 10.8"
+              stroke="#000000"
+              strokeWidth="5.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
       );
     }
 
@@ -79,15 +99,11 @@ const cardTextOutlineStyle = `
     color: #000000 !important;
     -webkit-text-fill-color: #000000 !important;
   }
-  .card-blank-bar {
-    position: relative;
-    height: 0.14em;
-    background-color: #000000;
-    border-radius: 9999px;
-    box-shadow:
-      0 0 0 2px #ffffff,
-      0 2px 0 2px #ffffff,
-      0 -2px 0 2px #ffffff;
+  .card-blank-svg {
+    filter:
+      drop-shadow(0 0 1.5px #ffffff)
+      drop-shadow(0 1px 0 #ffffff)
+      drop-shadow(0 -1px 0 #ffffff);
   }
 `;
 
