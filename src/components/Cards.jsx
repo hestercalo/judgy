@@ -1,10 +1,13 @@
 import React, { useState, useEffect } from 'react';
 
-// Helper to isolate numbers so Childos doesn't render Eastern Arabic numerals (٣)
+// Helper to isolate numbers (so Childos doesn't render Eastern Arabic numerals)
+// and render underscore runs as a hand-inked blank bar.
 function renderFormattedText(text) {
   if (!text) return null;
-  const parts = text.split(/(\d+)/);
+  const parts = text.split(/(\d+|_{2,})/);
   return parts.map((part, index) => {
+    if (!part) return null;
+
     if (/^\d+$/.test(part)) {
       return (
         <span
@@ -20,6 +23,38 @@ function renderFormattedText(text) {
         </span>
       );
     }
+
+    if (/^_{2,}$/.test(part)) {
+      const barWidthCh = Math.min(10, Math.max(3.6, part.length * 0.62));
+      return (
+        <span
+          key={index}
+          aria-label="blank"
+          className="inline-flex items-end align-baseline"
+          style={{
+            width: `${barWidthCh}ch`,
+            height: '0.62em',
+            margin: '0 0.16em',
+          }}
+        >
+          <svg
+            viewBox="0 0 120 18"
+            fill="none"
+            className="w-full h-[0.28em] overflow-visible"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M3 10.5C32 9.2 86 9.4 117 10.2"
+              stroke="#000000"
+              strokeWidth="5.5"
+              strokeLinecap="round"
+            />
+          </svg>
+        </span>
+      );
+    }
+
     return part;
   });
 }
