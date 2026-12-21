@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 
 // Helper to isolate numbers (so Childos doesn't render Eastern Arabic numerals)
-// and render underscore runs as a hand-inked blank bar.
+// and render underscore runs with the same outline/stroke treatment as the text.
 function renderFormattedText(text) {
   if (!text) return null;
   const parts = text.split(/(\d+|_{2,})/);
@@ -25,33 +25,16 @@ function renderFormattedText(text) {
     }
 
     if (/^_{2,}$/.test(part)) {
-      const barWidthCh = Math.min(10, Math.max(3.6, part.length * 0.62));
+      const blankLength = Math.max(4, Math.min(8, part.length));
       return (
         <span
           key={index}
           aria-label="blank"
-          className="inline-flex items-end align-baseline"
+          className="card-blank-bar inline-block align-baseline mx-1"
           style={{
-            width: `${barWidthCh}ch`,
-            height: '0.62em',
-            margin: '0 0.16em',
+            width: `${blankLength * 0.65}em`,
           }}
-        >
-          <svg
-            viewBox="0 0 120 18"
-            fill="none"
-            className="w-full h-[0.28em] overflow-visible"
-            preserveAspectRatio="none"
-            aria-hidden="true"
-          >
-            <path
-              d="M3 10.5C32 9.2 86 9.4 117 10.2"
-              stroke="#000000"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
+        />
       );
     }
 
@@ -90,6 +73,24 @@ function JapaneseTranslationBadge({ jp, variant = 'response' }) {
   );
 }
 
+const cardTextOutlineStyle = `
+  .green-card-text,
+  .purple-card-text {
+    color: #000000 !important;
+    -webkit-text-fill-color: #000000 !important;
+  }
+  .card-blank-bar {
+    position: relative;
+    height: 0.14em;
+    background-color: #000000;
+    border-radius: 9999px;
+    box-shadow:
+      0 0 0 2px #ffffff,
+      0 2px 0 2px #ffffff,
+      0 -2px 0 2px #ffffff;
+  }
+`;
+
 export function GreenCard({ text, jp, isJudge }) {
   const [showJp, setShowJp] = useState(false);
   const bgPath = `${import.meta.env.BASE_URL}green-card-bg.png`;
@@ -118,12 +119,7 @@ export function GreenCard({ text, jp, isJudge }) {
         colorScheme: 'light',
       }}
     >
-      <style>{`
-        .green-card-text {
-          color: #000000 !important;
-          -webkit-text-fill-color: #000000 !important;
-        }
-      `}</style>
+      <style>{cardTextOutlineStyle}</style>
 
       {/* Bottom-Right Judge-Only JP/EN Toggle Badge */}
       {isJudge && jp && (
@@ -223,12 +219,7 @@ export function PurpleCard({ text, jp, selected, onClick, noHover = false }) {
             : 'hover:scale-105'
       }`}
     >
-      <style>{`
-        .purple-card-text {
-          color: #000000 !important;
-          -webkit-text-fill-color: #000000 !important;
-        }
-      `}</style>
+      <style>{cardTextOutlineStyle}</style>
 
       {/* Bottom-Right JP/EN Toggle Badge */}
       <div style={{ position: 'absolute', bottom: '10px', right: '10px' }} className="z-30 font-sans">
