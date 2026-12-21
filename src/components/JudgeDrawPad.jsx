@@ -2,15 +2,50 @@ import React, { useEffect, useRef, useState } from 'react';
 import { db } from '../firebase';
 import { ref, set, onValue } from 'firebase/database';
 
-const COLORS = [
-  { name: 'Black', hex: '#18181b' },
+const DEFAULT_COLORS = [
+  { name: 'Ink Black', hex: '#18181b' },
   { name: 'Red', hex: '#ef4444' },
-  { name: 'Blue', hex: '#2563eb' },
+  { name: 'Orange', hex: '#f97316' },
+  { name: 'Judgy Gold', hex: '#ffd21f' },
   { name: 'Green', hex: '#10b981' },
+  { name: 'Blue', hex: '#2563eb' },
+  { name: 'Judgy Purple', hex: '#8c52ff' },
+  { name: 'Hot Pink', hex: '#ec4899' },
 ];
+
+const PALETTE_NAMES = {
+  '#000000': 'Ink Black',
+  '#18181b': 'Ink Black',
+  '#ef4444': 'Red',
+  '#f97316': 'Orange',
+  '#ffd21f': 'Judgy Gold',
+  '#16a34a': 'Green',
+  '#10b981': 'Green',
+  '#2563eb': 'Blue',
+  '#8c52ff': 'Judgy Purple',
+  '#ec4899': 'Hot Pink',
+};
 
 const MAX_STROKES = 80;
 const MIN_POINT_DIST = 0.01;
+
+function normalizePalette(palette) {
+  if (!Array.isArray(palette) || palette.length === 0) {
+    return DEFAULT_COLORS;
+  }
+  return palette.map((entry, idx) => {
+    if (typeof entry === 'string') {
+      return {
+        name: PALETTE_NAMES[entry.toLowerCase()] || `Color ${idx + 1}`,
+        hex: entry,
+      };
+    }
+    return {
+      name: entry?.name || `Color ${idx + 1}`,
+      hex: entry?.hex || DEFAULT_COLORS[0].hex,
+    };
+  });
+}
 
 export default function JudgeDrawPad({
   roomCode,
@@ -18,16 +53,24 @@ export default function JudgeDrawPad({
   judgeName = 'Judge',
   width = 360,
   height = 248,
+  palette = null,
   onStrokeStart = null,
 }) {
+  const colors = normalizePalette(palette);
   const canvasRef = useRef(null);
   const [strokes, setStrokes] = useState([]);
-  const [activeColor, setActiveColor] = useState(COLORS[0].hex);
+  const [activeColor, setActiveColor] = useState(colors[0].hex);
 
   const isDrawingRef = useRef(false);
   const currentStrokeRef = useRef(null);
   const strokesRef = useRef([]);
   const lastFlushRef = useRef(0);
+
+  useEffect(() => {
+    if (!colors.some((c) => c.hex === activeColor)) {
+      setActiveColor(colors[0].hex);
+    }
+  }, [colors, activeColor]);
 
   useEffect(() => {
     strokesRef.current = strokes;
@@ -205,7 +248,7 @@ export default function JudgeDrawPad({
         backgroundColor: '#191526',
         border: '4px solid #000000',
         borderRadius: '24px',
-        boxShadow: '5px 5px 0px #000000',
+        boxShadow: '6px 6px 0px #000000, 0 0 28px rgba(255, 210, 31, 0.35)',
         padding: '12px 14px',
         display: 'flex',
         flexDirection: 'column',
@@ -371,8 +414,8 @@ export default function JudgeDrawPad({
             INK
           </span>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {COLORS.map((c) => {
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            {colors.map((c) => {
               const selected = activeColor === c.hex;
               return (
                 <button
@@ -382,19 +425,19 @@ export default function JudgeDrawPad({
                   title={c.name}
                   aria-label={`Select ${c.name} pen`}
                   style={{
-                    width: '22px',
-                    height: '22px',
-                    minWidth: '22px',
-                    minHeight: '22px',
+                    width: '24px',
+                    height: '24px',
+                    minWidth: '24px',
+                    minHeight: '24px',
                     padding: 0,
                     borderRadius: '9999px',
                     backgroundColor: c.hex,
                     border: selected ? '3px solid #ffffff' : '2px solid #ffffff',
                     outline: '2px solid #000000',
                     boxShadow: selected
-                      ? '0 0 10px rgba(140, 82, 255, 0.88)'
+                      ? '0 0 10px rgba(140, 82, 255, 0.92)'
                       : '1px 2px 0px #000000',
-                    transform: selected ? 'scale(1.14)' : 'scale(1)',
+                    transform: selected ? 'scale(1.16)' : 'scale(1)',
                     transition: 'transform 120ms ease, box-shadow 120ms ease',
                     cursor: 'pointer',
                   }}

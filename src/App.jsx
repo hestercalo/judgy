@@ -10,6 +10,18 @@ import { voice } from './utils/voice';
 const SHEET_ID = '1ZMeRbwlUTBUHxoF1arWMCwHg-GfAB7jmJOh5mJlJnyA';
 const HAND_SIZE = 9;
 const CARD_CACHE_KEY = `judgy_card_cache_${SHEET_ID}`;
+const JUDGE_ROW_WIDTH = 952; // GreenCard (440px) + gap (32px) + Judge panel (480px)
+const JUDGE_PAD_HEIGHT = 430;
+const SKETCHPAD_PALETTE = [
+  '#000000', // Ink black
+  '#ef4444', // Red
+  '#f97316', // Orange
+  '#ffd21f', // Judgy Gold
+  '#16a34a', // Green
+  '#2563eb', // Blue
+  '#8c52ff', // Judgy Purple
+  '#ec4899', // Hot Pink
+];
 
 const THEME = {
   gold: '#ffd21f',
@@ -425,7 +437,7 @@ function JudgyGame() {
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [currentRoom, roomData?.status, roomData?.currentGreen?.id]);
+  }, [currentRoom, roomData?.status, roomData?.currentGreen?.id, roomData?.judge]);
 
   const handleLeaveRoom = async () => {
     voice.stop();
@@ -1433,7 +1445,7 @@ function JudgyGame() {
                 🎨 Judge Sketchpad
               </span>
               <span style={{ fontSize: '11px', fontWeight: 700, color: '#d4d4d8' }}>
-                Judge draws live hints beside the prompt card
+                Judge draws live hints below the round board
               </span>
             </div>
             {isHost ? (
@@ -1746,7 +1758,29 @@ function JudgyGame() {
       ? 'comic-glow-purple'
       : 'comic-glow-gold';
 
-  const showLiveSketchBesidePrompt = roomData.status === 'playing' && drawingEnabled && !isQueuedNextRound;
+  const isJudgeActivePlayingRound = roomData.status === 'playing' && isCurrentJudge && !isQueuedNextRound;
+  const showLiveSketchBesidePrompt =
+    roomData.status === 'playing' && drawingEnabled && !isQueuedNextRound && !isCurrentJudge;
+  const showEnlargedSketchBelowJudgeBoard =
+    roomData.status === 'playing' && drawingEnabled && isCurrentJudge && !isQueuedNextRound;
+
+  const renderJudgeStatusPanel = () => (
+    <div
+      className="comic-panel text-center p-5 rounded-3xl comic-glow-purple box-border"
+      style={{ width: '480px', maxWidth: '100%' }}
+    >
+      <h3 className="text-lg font-black mb-1.5" style={{ color: THEME.gold }}>
+        YOU ARE THE JUDGE!
+      </h3>
+      <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
+      <p className="text-zinc-200 text-xs font-bold mb-2.5">
+        他のプレイヤーがこのカードの意味を理解できない場合は、下にあるSKETCHPADを使ってください！できるだけ、日本語は使わないでください！
+      </p>
+      <p className="text-xs font-black" style={{ color: THEME.gold }}>
+        Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
+      </p>
+    </div>
+  );
 
   return (
     <div className="min-h-screen comic-bg text-white p-6 flex flex-col items-center">
@@ -1839,7 +1873,7 @@ function JudgyGame() {
         </span>
       </div>
 
-      {/* Prompt Card (+ Card-Matched Sketch Pad To The Right During Active Round) */}
+      {/* Prompt Card Row: Judge sees YOU ARE THE JUDGE! beside GreenCard; non-judge players keep Sketch Pad beside GreenCard */}
       <div
         className="mb-10 w-full max-w-6xl"
         style={{
@@ -1861,6 +1895,8 @@ function JudgyGame() {
           </div>
         )}
 
+        {isJudgeActivePlayingRound && renderJudgeStatusPanel()}
+
         {showLiveSketchBesidePrompt && (
           <div
             style={{
@@ -1872,10 +1908,11 @@ function JudgyGame() {
           >
             <JudgeDrawPad
               roomCode={currentRoom}
-              mode={isCurrentJudge ? 'judge' : 'viewer'}
+              mode="viewer"
               judgeName={currentJudgeName}
               width={promptCardSize.width}
               height={promptCardSize.height}
+              palette={SKETCHPAD_PALETTE}
             />
           </div>
         )}
@@ -2135,28 +2172,12 @@ function JudgyGame() {
           </div>
         )
       ) : isCurrentJudge ? (
-        <div className="w-full max-w-5xl flex flex-col items-center mb-8">
-          <div
-            className="comic-panel text-center p-5 rounded-3xl mb-5 comic-glow-purple box-border mx-auto"
-            style={{ width: '480px', maxWidth: '100%' }}
-          >
-            <h3 className="text-lg font-black mb-1.5" style={{ color: THEME.gold }}>
-              YOU ARE THE JUDGE!
-            </h3>
-            <p className="text-zinc-200 text-xs font-bold mb-2.5">Waiting for players to submit their cards...</p>
-            <p className="text-zinc-200 text-xs font-bold mb-2.5">
-              他のプレイヤーがこのカードの意味を理解できない場合は、右上にあるSKETCHPADを使ってください！できるだけ、日本語は使わないでください！
-            </p>
-            <p className="text-xs font-black" style={{ color: THEME.gold }}>
-              Submissions: {submissionsCount} / {Math.max(0, totalPlayersCount - 1)}
-            </p>
-          </div>
-
+        <div className="w-full max-w-6xl flex flex-col items-center mb-10">
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">
             SUBMITTED CARDS (WAITING TO REVEAL)
           </h4>
           <div
-            className="flex flex-wrap justify-center"
+            className="flex flex-wrap justify-center mb-10"
             style={{
               columnGap: '28px',
               rowGap: '24px',
@@ -2172,6 +2193,22 @@ function JudgyGame() {
               <p className="text-zinc-400 italic text-xs font-semibold">No submissions yet...</p>
             )}
           </div>
+
+          {showEnlargedSketchBelowJudgeBoard && (
+            <div
+              className="w-full mx-auto flex justify-center"
+              style={{ maxWidth: `${JUDGE_ROW_WIDTH}px` }}
+            >
+                <JudgeDrawPad
+                  roomCode={currentRoom}
+                  mode="judge"
+                  judgeName={currentJudgeName}
+                  width={JUDGE_ROW_WIDTH}
+                  height={JUDGE_PAD_HEIGHT}
+                  palette={SKETCHPAD_PALETTE}
+                />
+            </div>
+          )}
         </div>
       ) : hasSubmitted ? (
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">

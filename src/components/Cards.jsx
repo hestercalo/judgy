@@ -35,8 +35,8 @@ function renderFormattedText(text) {
             width: `${barWidthCh}ch`,
             verticalAlign: 'baseline',
             lineHeight: 1,
-            margin: '0 0.02em',
-            transform: 'translate(-0.14em, 0.16em)',
+            margin: '0 0.14em',
+            transform: 'translateY(0.16em)',
           }}
         >
           <svg
