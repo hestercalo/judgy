@@ -1,3 +1,16 @@
+function formatSpeechText(text) {
+  return String(text)
+    // Turn any run of 2+ underscores (like "____") into "blank"
+    .replace(/_{2,}/g, ' blank ')
+    // Turn isolated underscores surrounded by spaces/punctuation into "blank"
+    .replace(/(^|\s)_+(?=\s|[.,!?;:]|$)/g, '$1blank')
+    // Turn literal [blank] tags into "blank"
+    .replace(/\[blank\]/gi, ' blank ')
+    // Collapse extra whitespace
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export const voice = {
   enabled: true,
 
@@ -27,9 +40,12 @@ export const voice = {
     if (!this.isSupported() || !text || !String(text).trim()) return;
     if (!force && !this.enabled) return;
 
+    const spokenText = formatSpeechText(text);
+    if (!spokenText) return;
+
     try {
       window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(String(text).trim());
+      const utterance = new SpeechSynthesisUtterance(spokenText);
       utterance.lang = lang;
       utterance.rate = rate;
       utterance.pitch = pitch;
