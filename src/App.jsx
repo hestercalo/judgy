@@ -2172,12 +2172,31 @@ function JudgyGame() {
           </div>
         )
       ) : isCurrentJudge ? (
-        <div className="w-full max-w-6xl flex flex-col items-center mb-10">
+        <div
+          className="w-full max-w-6xl flex flex-col items-center mb-10"
+          style={{ overflowAnchor: 'none' }}
+        >
+          {showEnlargedSketchBelowJudgeBoard && (
+            <div
+              className="w-full mx-auto flex justify-center mb-8"
+              style={{ maxWidth: `${JUDGE_ROW_WIDTH}px` }}
+            >
+              <JudgeDrawPad
+                roomCode={currentRoom}
+                mode="judge"
+                judgeName={currentJudgeName}
+                width={JUDGE_ROW_WIDTH}
+                height={JUDGE_PAD_HEIGHT}
+                palette={SKETCHPAD_PALETTE}
+              />
+            </div>
+          )}
+
           <h4 className="text-xs font-black text-zinc-400 uppercase tracking-widest mb-3">
             SUBMITTED CARDS (WAITING TO REVEAL)
           </h4>
           <div
-            className="flex flex-wrap justify-center mb-10"
+            className="flex flex-wrap justify-center"
             style={{
               columnGap: '28px',
               rowGap: '24px',
@@ -2193,22 +2212,6 @@ function JudgyGame() {
               <p className="text-zinc-400 italic text-xs font-semibold">No submissions yet...</p>
             )}
           </div>
-
-          {showEnlargedSketchBelowJudgeBoard && (
-            <div
-              className="w-full mx-auto flex justify-center"
-              style={{ maxWidth: `${JUDGE_ROW_WIDTH}px` }}
-            >
-                <JudgeDrawPad
-                  roomCode={currentRoom}
-                  mode="judge"
-                  judgeName={currentJudgeName}
-                  width={JUDGE_ROW_WIDTH}
-                  height={JUDGE_PAD_HEIGHT}
-                  palette={SKETCHPAD_PALETTE}
-                />
-            </div>
-          )}
         </div>
       ) : hasSubmitted ? (
         <div className="w-full max-w-5xl flex flex-col items-center mb-8">
